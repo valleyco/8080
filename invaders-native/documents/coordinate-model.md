@@ -52,7 +52,7 @@ Native **must** use the same in `vram_blit_shifted(pix_h, pix_l, …)`:
 shift_amount = pix_l & 7;   /* NOT pix_h & 7 */
 ```
 
-**Why that caused kangaroo:** `MovePlayerRight` increments **`0x201B` only** (`0x201A` stays `0xD0`). Using `201B & 7` changes the shifter **every horizontal step** even though sub-pixel phase should stay fixed until `L` changes. On the rotated GTK view that reads as jumpy “up/down” motion when you press left/right (which are landscape up/down).
+**Why that caused kangaroo:** `MovePlayerRight` increments **`0x201B` only** (`0x201A` stays `0x20` from ROM mirror `1B1A`). Using `201B & 7` changes the shifter **every horizontal step** even though sub-pixel phase should stay fixed until `L` changes. On the rotated GTK view that reads as jumpy “up/down” motion when you press left/right (which are landscape up/down).
 
 **Why aliens looked “okay” in static scenes:** rack steps are **`0x10`**; adding 16 does not change `& 7` on the column byte, and row bytes are also stepped by 16 — so the wrong formula often matched at rack grid points. The player does **not** move in steps of 8 on `201B`.
 

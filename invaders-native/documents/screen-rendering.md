@@ -15,7 +15,7 @@ This is the practical guide for **drawing correctly** in `invaders-native/`. Rea
 
 Do **not** use landscape pixel `(x, y)` as **(Xr, Yr)**. They are related only through `ConvToScr` + rotation.
 
-- **(Xr, Yr)** — ROM object coordinates. After `GetAlienCoords`, **`HL = (Xr << 8) | Yr`** is stored at `0x200B`. Rack: **16 per row/col** via `playfield_alien_pixel()` / `playfield_alien_pixel_at()`.
+- **Pixel `HL`** — ROM object coordinates. After `GetAlienCoords`, **`HL = (H << 8) | L`** is stored at `0x200B`. Rack: **16 per row/col** from ref `0x2009`/`0x200A` (`scene_attract.h`).
 - **Portrait GTK (display only):** rotation is applied after `vram_write_rgb`; game logic does **not** use portrait axes ([`game-core.md`](game-core.md) orientation box). Harness tests may map lit pixels to portrait `(x,y)` for regression; that is not the simulation coordinate system.
 - **Landscape pixels** — Row-major after `vram_write_rgb`: index `y * 256 + x`, bit `1 << (x % 8)` in byte `y * 32 + x/8` (**LSB = left**, same as [`emu-machine/src/emu-screen.c`](../../emu-machine/src/emu-screen.c)).
 
@@ -77,10 +77,7 @@ Defined in **`src/playfield_layout.h`**:
 
 | | ROM (`PLAYFIELD_SHIELD_ROM_*`) | Portrait default (`PLAYFIELD_SHIELD_PORTRAIT_*`) |
 |--|-------------------------------|--------------------------------------------------|
-| First HL | `0x2806` | `0x2866` |
-| Step | `0x02E0` | `0x0580` |
-
-Default build uses **portrait** HLs (GTK spacing). Compile with **`-DINVADERS_NATIVE_SHIELD_ROM`** for strict `CopyShields` anchors.
+Phase 0 uses the live `CopyShields` result: first HL `0x2806`, net step **`0x05A0`** (45 landscape rows). `RestoreShields` leaves HL advanced by 22 rows (`0x02C0`); `CopyShields` then `DAD 0x02E0`. Using `0x02E0` alone stacks the bunkers with a 1-row gap.
 
 `playfield_shield_hl(i)` is used by **game** and **render-scene-test**. `scene_reference.c` only builds the static demo scene.
 
@@ -88,13 +85,12 @@ Default build uses **portrait** HLs (GTK spacing). Compile with **`-DINVADERS_NA
 
 ```bash
 make -C invaders-native render-test
-./invaders-native/render-scene-test                      # checks + landscape + portrait PPM
-./invaders-native/render-scene-test --one -o out         # one 8×16 alien, centered, no rotate
-./invaders-native/render-scene-test --show             # GTK 2×, same compose as game
-./invaders-native/render-scene-test --sparse             # 2×6 aliens
+./invaders-native/render-scene-test -o invaders-native/out   # checks + unrotated 256×224 scene PPMs
+./invaders-native/render-scene-test --one -o out    # one 8×16 alien, centered
+./invaders-native/render-scene-test --show          # GTK 2× portrait after display rotate + color bands
 ```
 
-Self-checks: VRAM HL marker, rotation mapping, shield HL step, lit pixel counts, portrait bunker margin balance, player ship on portrait.
+First-stage harness output is **landscape only** (no `frame_rotate_portrait`). Self-checks: shifter `pix_l & 7`, player at landscape top from ROM `1B1A`, 55 aliens, 4 bunkers, score glyphs.
 
 **Counts:** Full scene = **55 aliens** (5×11), **4 bunkers** — not 22×10 (that was bad blit/coords, not intentional).
 

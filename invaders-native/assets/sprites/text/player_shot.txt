@@ -1,0 +1,8 @@
+source_label: PlayerShotSpr
+asset_id: player_shot
+width_px: 4
+height_px: 1
+bytes_per_row: 1
+byte_count: 1
+
+....

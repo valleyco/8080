@@ -1,7 +1,38 @@
 # Agent kickoff: native Invaders — scene-first reboot
 
+## Start a new Cloud Agent (copy below)
+
+Open repo **`valleyco/8080`**, branch **`cursor/native-display-scene-6e4a`**. Paste this as the first message:
+
+```text
+Read and follow invaders-native/prompt.md in full.
+
+Session scope: Phase 0 only — static first scene (5×11 rack, four bunkers, player from ROM mirror bytes at 1B1A, score/font glyphs). Simulation in landscape VRAM / ROM HL coords; rotate only at display compose (see ../invaders/src/display.c). Use invaders.asm and tools/extract_sprites.py; read documents/coordinate-model.md before placing anything.
+
+Do NOT port the abandoned cursor/native-play-slice-6e4a game loop (no game_tick, shots, collision, or alien march yet).
+
+Repo rules: .cursor/rules/git-and-tdd.mdc — no git commit and no git push unless I explicitly ask. Prefer TDD; never hack production code to pass a wrong test (better no test than bad code).
+
+When Phase 0 works, tell me exact verify commands (render-test / PPM / optional GTK) and stop. Do not commit until I ask.
+```
+
+Shorter variant if the agent is already on the correct branch:
+
+```text
+Follow invaders-native/prompt.md — Phase 0 only. Respect .cursor/rules/git-and-tdd.mdc (no commit/push unless I ask).
+```
+
+---
+
 **Branch:** `cursor/native-display-scene-6e4a` (from `master`)  
-**Status:** Previous `cursor/native-play-slice-6e4a` play slice is **abandoned** (coordinate/comment drift). Do **not** merge or continue that game loop. Older WIP may exist in git stash on the other branch.
+**Status:** `cursor/native-play-slice-6e4a` is **abandoned** (remote deleted; local branch + stash may still exist). Do **not** continue that implementation.
+
+## Repo rules (always)
+
+See **`.cursor/rules/git-and-tdd.mdc`** at repo root:
+
+- No **commit** or **push** without explicit user request.
+- Prefer **TDD** with asm-backed / observable checks; **do not** contort code for bad tests.
 
 ## Goal
 
@@ -24,8 +55,21 @@ Rebuild `invaders-native/` the way the original game likely evolved: **prove the
 | `tools/extract_sprites.py` | Sprite blobs → `assets/sprites/generated/` |
 | `DESC.md` | Behavioral contract (later phases) |
 | `documents/` | Rendering + coordinate map + hardware notes |
-| `../invaders/` | GTK emulator: **rotate in `display.c` only** |
-| `../emu-machine/` | Shifter / VRAM bit order reference |
+| `../invaders/` | GTK emulator host to copy: window, keyboard, rotate, color bands, sound wiring |
+| `../emu-machine/` | Hardware library to use: shifter, VRAM unpack, interrupts, keyboard, sound |
+| `../cpu-8080/` | 8080 core used by `emu-machine`. Native C stays the game unless the user asks to run the ROM |
+
+## Host and hardware reuse
+
+`invaders-native` uses as much of `emu-machine` as the native remake can call, and copies `./invaders` wherever that host already does the job.
+
+- Use `emu-shifter`, `emu-screen`, `emu-keyboard`, and `emu-sound` instead of rewriting those behaviors.
+- Copy the `./invaders` display path: landscape VRAM unpack, one rotate, the three color bands, 2× scale.
+- Copy the `./invaders` keyboard map when input starts.
+- Native C still owns the game: VRAM writes, rack, shots, collision, and rules, checked against `invaders.asm`.
+- Do not start the 8080 or run `invaders.rom` as the game. That would duplicate `./invaders` rather than remake it.
+
+**Obstacle comment:** If a planned `emu-machine` or `./invaders` reuse cannot be linked or copied without changing the native game, the landscape VRAM model, or the display-only rotate, stop and tell the user before rewriting that piece by hand.
 
 **Do not** resurrect the old monolithic `game.c` play slice unless you re-derive each piece from asm with tests.
 

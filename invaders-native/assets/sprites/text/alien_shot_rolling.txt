@@ -1,0 +1,10 @@
+source_label: RollShot
+asset_id: alien_shot_rolling
+width_px: 8
+height_px: 3
+bytes_per_row: 1
+byte_count: 3
+
+........
+*******.
+........

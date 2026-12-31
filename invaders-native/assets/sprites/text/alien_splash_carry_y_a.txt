@@ -1,0 +1,23 @@
+source_label: AlienSprCYA
+asset_id: alien_splash_carry_y_a
+width_px: 8
+height_px: 16
+bytes_per_row: 1
+byte_count: 16
+
+........
+......**
+.....*..
+.****...
+...*.*..
+...*..**
+....*...
+...**.*.
+..****.*
+.**.*...
+******..
+******..
+.**.*...
+..****.*
+...**.*.
+........

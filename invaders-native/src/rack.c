@@ -1,0 +1,188 @@
+#include "rack.h"
+
+#include <string.h>
+
+#include "alien_sprite.h"
+#include "render.h"
+
+/* GetAlienCoords: L = 2009 + row*16, H = 200A + col*16, row = index/11. */
+static void alien_coords(const Rack *rack, uint8_t index, uint8_t *pix_h, uint8_t *pix_l, uint8_t *row)
+{
+    uint8_t r = (uint8_t)(index / 11);
+    uint8_t col = (uint8_t)(index % 11);
+    *row = r;
+    *pix_l = (uint8_t)(rack->ref_l + r * 0x10);
+    *pix_h = (uint8_t)(rack->ref_h + col * 0x10);
+}
+
+/* EraseSimpleSprite: CnvtPixNumber, then clear two VRAM bytes for 16 rows. */
+static void erase_alien(uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
+{
+    int idx = vram_index_pixel(pix_h, pix_l);
+    if (idx < 0) {
+        return;
+    }
+    for (int row = 0; row < 16; row++) {
+        int dest = idx + row * VRAM_STRIDE;
+        if (dest >= 0 && dest < VRAM_SIZE) {
+            vram[dest] = 0;
+        }
+        if (dest + 1 >= 0 && dest + 1 < VRAM_SIZE) {
+            vram[dest + 1] = 0;
+        }
+    }
+}
+
+static void count_aliens(Rack *rack)
+{
+    uint8_t n = 0;
+    for (int i = 0; i < 55; i++) {
+        if (rack->alive[i]) {
+            n++;
+        }
+    }
+    rack->live_count = n;
+}
+
+/* MoveRefAlien. Returns 0 when D reaches 0 and CursorNextAlien must unwind. */
+static int move_ref_alien(Rack *rack, uint8_t *d)
+{
+    *d = (uint8_t)(*d - 1);
+    if (*d == 0) {
+        return 0;
+    }
+    rack->index = 0;
+    uint8_t drop = rack->delta_l;
+    rack->delta_l = 0;
+    rack->ref_l = (uint8_t)(rack->ref_l + drop);
+    rack->ref_h = (uint8_t)(rack->ref_h + rack->delta_h);
+    rack->frame = (uint8_t)((rack->frame + 1) & 1);
+    return 1;
+}
+
+/* DrawAlien: paint the current index if it is alive, then clear waitOnDraw. */
+static void draw_alien(Rack *rack, uint8_t *vram)
+{
+    if (rack->alive[rack->index] == 1) {
+        const Sprite *spr = alien_sprite_for_row(rack->row, rack->frame);
+        if (spr) {
+            vram_blit_shifted(vram, rack->pos_h, rack->pos_l, spr->data, spr->height_px);
+            rack->drawn[rack->index] = 1;
+            rack->drawn_h[rack->index] = rack->pos_h;
+            rack->drawn_l[rack->index] = rack->pos_l;
+        }
+    }
+    rack->wait = 0;
+}
+
+/* CursorNextAlien: skip dead slots, wrap at 0x37, store the next live HL. */
+static void cursor_next_alien(Rack *rack)
+{
+    if (!rack->player_ok || rack->wait) {
+        return;
+    }
+
+    uint8_t d = 2; /* MVI D,0x02: two empty wraps abort the cursor */
+    uint8_t a = rack->index;
+    for (;;) {
+        a = (uint8_t)(a + 1);
+        if (a == RACK_INDEX_WRAP) {
+            if (!move_ref_alien(rack, &d)) {
+                return;
+            }
+            a = 0;
+        }
+        if (rack->alive[a] == 1) {
+            uint8_t pix_h, pix_l, row;
+            rack->index = a;
+            alien_coords(rack, a, &pix_h, &pix_l, &row);
+            rack->pos_h = pix_h;
+            rack->pos_l = pix_l;
+            if (pix_l < RACK_INVASION_L) {
+                rack->invaded = 1;
+                return;
+            }
+            rack->row = row;
+            rack->wait = 1;
+            return;
+        }
+    }
+}
+
+/* RackBump L_15C5: 23 VRAM bytes, carry set if any byte is nonzero. */
+static int edge_hit(const uint8_t *vram, uint16_t screen_hl)
+{
+    for (int i = 0; i < 0x17; i++) {
+        uint16_t hl = (uint16_t)(screen_hl + i);
+        int idx = vram_index_screen((uint8_t)(hl >> 8), (uint8_t)(hl & 0xFF));
+        if (idx >= 0 && vram[idx] != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void rack_bump(Rack *rack, const uint8_t *vram)
+{
+    if (rack->direction == 0) {
+        if (!edge_hit(vram, 0x3EA4)) {
+            return;
+        }
+        rack->delta_h = 0xFE;
+        rack->direction = 1;
+    } else {
+        if (!edge_hit(vram, 0x2524)) {
+            return;
+        }
+        rack->delta_h = (rack->live_count == 1) ? 0x03 : 0x02;
+        rack->direction = 0;
+    }
+    rack->delta_l = RACK_DOWN_DELTA;
+}
+
+void rack_init(Rack *rack)
+{
+    memset(rack, 0, sizeof *rack);
+    for (int i = 0; i < 55; i++) {
+        rack->alive[i] = 1;
+    }
+    /* CopyRAMMirror 1B00 and InitRack / NewGame HL 0x3878. */
+    rack->wait = 1;
+    rack->ref_l = 0x78;
+    rack->ref_h = 0x38;
+    rack->pos_l = 0x78;
+    rack->pos_h = 0x38;
+    rack->delta_h = 0x02;
+    rack->player_ok = 1;
+    count_aliens(rack);
+}
+
+void rack_tick(Rack *rack, uint8_t *vram)
+{
+    /* One 1/60 s frame: mid-screen cursor, vblank draw, then bump. */
+    cursor_next_alien(rack);
+    draw_alien(rack, vram);
+    count_aliens(rack);
+    rack_bump(rack, vram);
+}
+
+void rack_remove_row(Rack *rack, uint8_t *vram, int row)
+{
+    if (row < 0 || row > 4) {
+        return;
+    }
+    for (int col = 0; col < 11; col++) {
+        int idx = row * 11 + col;
+        rack->alive[idx] = 0;
+        if (rack->drawn[idx]) {
+            erase_alien(vram, rack->drawn_h[idx], rack->drawn_l[idx]);
+            rack->drawn[idx] = 0;
+        }
+    }
+    count_aliens(rack);
+}
+
+int rack_live_count(const Rack *rack)
+{
+    return rack->live_count;
+}

@@ -1,0 +1,20 @@
+---
+description: Git discipline (no commit/push unless asked) and TDD quality bar for this repo
+alwaysApply: true
+---
+
+# Git and TDD (8080)
+
+## Git
+
+- **Do not `git commit`** unless the user explicitly asks for a commit (e.g. “commit”, “commit and push”, “land this”).
+- **Do not `git push`** unless the user explicitly asks to push.
+- Uncommitted local changes are fine while iterating. Summarize what changed and let the user decide when to commit.
+- **Exception:** instructions from a parent Cloud Agent run that require commit/push for that run still apply for that run only.
+
+## Test-driven development
+
+- **Prefer TDD** when adding behavior: define a failing check first (harness test, small unit test, or `render-scene-test` assertion), then implement the minimal fix.
+- **Do not contort production code** to satisfy a weak or wrong test. If the test encodes the wrong model (e.g. portrait coords in `game.c`, misread asm comments), fix or delete the test.
+- **Better no test than bad code:** skip or drop a test rather than adding hacks, duplicate logic, or misleading helpers whose only purpose is to pass.
+- Tests should lock **observable, asm-backed** behavior (PPM centroids, VRAM index, ROM mirror bytes), not guessed layouts.

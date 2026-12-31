@@ -4,6 +4,9 @@ render-scene-test
 *.o
 .deps/
 *.ppm
+out/
 
-# Generated sprites (regenerate via tools/extract_sprites.py)
+# Generated sprites / font (regenerate via tools/extract_*.py)
 assets/sprites/generated/
+assets/font/generated/
+assets/font/text/

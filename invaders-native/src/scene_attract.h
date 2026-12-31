@@ -1,0 +1,34 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "screen.h"
+
+/* ROM mirror 1B1A → RAM 201A/201B after CopyRAMMirror. LHLD 201A → HL=0x3020. */
+#define PLAYER_PIX_L 0x20 /* RAM 0x201A, ROM 0x1B1A */
+#define PLAYER_PIX_H 0x30 /* RAM 0x201B, ROM 0x1B1B */
+
+/* NewGame LXI H,0x3878 → 21FC/22FC; InitRack SHLD 0x2009. */
+#define RACK_REF_PIX_L 0x78 /* RAM 0x2009 */
+#define RACK_REF_PIX_H 0x38 /* RAM 0x200A */
+
+/* CopyShields LXI H,0x2806. RestoreShields/RememberShields return HL += 22*32
+ * (0x02C0); CopyShields then DAD 0x02E0, so the next bunker is +0x05A0 (45 rows).
+ * Live VRAM: y=32,77,122,167. The "23 rows" comment is only the DAD. */
+#define SHIELD_SCREEN_HL 0x2806
+#define SHIELD_SCREEN_STEP 0x05A0
+#define SHIELD_ROWS 22
+#define SHIELD_BYTES_PER_ROW 2
+
+#define RACK_ROWS 5
+#define RACK_COLS 11
+#define RACK_ALIEN_COUNT (RACK_ROWS * RACK_COLS)
+#define RACK_STEP 0x10 /* GetAlienCoords ADI 0x10 */
+
+void scene_attract_draw(uint8_t *vram);
+void scene_attract_draw_base(uint8_t *vram);
+void scene_attract_draw_player(uint8_t *vram);
+void scene_attract_draw_rack(uint8_t *vram);
+void scene_attract_draw_shields(uint8_t *vram);
+void scene_attract_draw_status(uint8_t *vram);
+void scene_one_alien_center(uint8_t *vram);

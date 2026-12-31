@@ -2,7 +2,7 @@
 
 Fresh start on branch **`cursor/native-display-scene-6e4a`**. The earlier native play slice on `cursor/native-play-slice-6e4a` is **not** continued here.
 
-**Start here:** [`prompt.md`](prompt.md) — full agent plan and phase order.
+**Start here:** [`prompt.md`](prompt.md) — copy-paste text for a new agent + full plan and phase order.
 
 | Item | Location |
 |------|-----------|
@@ -12,5 +12,24 @@ Fresh start on branch **`cursor/native-display-scene-6e4a`**. The earlier native
 | Coordinate map | [`documents/coordinate-model.md`](documents/coordinate-model.md) |
 | Behavioral contract (later) | [`DESC.md`](DESC.md) |
 | GTK rotate reference | [`../invaders/src/display.c`](../invaders/src/display.c) |
+| Hardware library | [`../emu-machine/`](../emu-machine/) |
+| Host to copy | [`../invaders/`](../invaders/) |
 
-Phase 0 only: static first scene + fonts, landscape simulation, rotate at display. No game loop yet.
+Plan: use as much of `emu-machine` as the native remake can call, and copy `./invaders` for the window, rotate, color bands, keyboard, and sound. If that reuse hits an obstacle, stop and tell the user before rewriting the piece by hand. See [`prompt.md`](prompt.md).
+
+Landscape VRAM scenes stay unrotated. The GTK window rotates only for display.
+
+Alien march runs at 1/60 s: one `DrawAlien` and one `CursorNextAlien` per frame, matching the ROM. A dead row is skipped in that same cursor step.
+
+```bash
+make -C invaders-native render-test
+./invaders-native/render-scene-test -o invaders-native/out
+```
+
+Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`.
+
+GTK window, alien march rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s:
+
+```bash
+make -C invaders-native gtk
+```

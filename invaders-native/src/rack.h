@@ -1,0 +1,41 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "screen.h"
+
+/* ROM mirror 1B00: wait 1, index 0, frame 0, delta 2008=2, ref 3878. */
+#define RACK_INDEX_WRAP 0x37 /* CursorNextAlien CPI 0x37 */
+#define RACK_DOWN_DELTA 0xF8 /* ROM mirror 1B0E, added to 2009 on a bump */
+#define RACK_INVASION_L 0x28 /* CursorNextAlien CPI 0x28 / JC */
+
+typedef struct {
+    uint8_t alive[55];
+    uint8_t drawn[55];
+    uint8_t drawn_h[55];
+    uint8_t drawn_l[55];
+    uint8_t ref_l;     /* 2009 */
+    uint8_t ref_h;     /* 200A */
+    uint8_t delta_l;   /* 2007, consumed by MoveRefAlien */
+    uint8_t delta_h;   /* 2008 */
+    uint8_t direction; /* 200D: 0 right, 1 left */
+    uint8_t index;     /* 2006 */
+    uint8_t frame;     /* 2005 */
+    uint8_t row;       /* 2004 */
+    uint8_t wait;      /* 2000 */
+    uint8_t pos_l;     /* 200B */
+    uint8_t pos_h;     /* 200C */
+    uint8_t player_ok; /* 2068 */
+    uint8_t invaded;
+    uint8_t live_count; /* 2082 */
+} Rack;
+
+void rack_init(Rack *rack);
+
+/* One video frame, 1/60 s: CursorNextAlien, DrawAlien, CountAliens, RackBump. */
+void rack_tick(Rack *rack, uint8_t *vram);
+
+/* Clear one rack row and erase those aliens at the HL where they were last drawn. */
+void rack_remove_row(Rack *rack, uint8_t *vram, int row);
+
+int rack_live_count(const Rack *rack);

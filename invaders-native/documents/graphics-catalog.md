@@ -5,7 +5,7 @@ Behavioral references: **Appendix A** traceability in [`DESC.md`](../DESC.md). T
 Regenerate C blobs:
 
 ```bash
-cd invaders-native && python3 tools/extract_sprites.py
+cd invaders-native && python3 tools/extract_sprites.py && python3 tools/extract_font.py
 ```
 
 Human previews: `assets/sprites/text/<asset_id>.txt`.
@@ -39,11 +39,14 @@ Human previews: `assets/sprites/text/<asset_id>.txt`.
 
 Rack **grid pitch** is 16 px in X and Y (`GetAlienCoords`); each alien graphic is **8 px** wide (`DrawSprite`, one byte/row).
 
-## Not extracted yet
+## Font (`DrawChar`)
 
-- `Characters` — attract / score font (`DrawChar`).
+`Characters` at ROM **`0x1E00`**. Glyph `N` is 8 bytes at `Characters + N*8`. Digit `0` is code `0x1A` (`DrawHexByte` / `ADI 0x1A`). Space is `0x26`. `-` is code `0x3F` at ROM `0x1FF8`.
+
+Regenerate: `python3 tools/extract_font.py` → `assets/font/generated/font_rom.c`.
 
 ## Code
 
 - `assets/sprites/generated/sprites.c`, `sprites.h`
+- `assets/font/generated/font_rom.c`, `font_rom.h`
 - Row → type: `src/alien_sprite.c`

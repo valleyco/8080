@@ -1,0 +1,695 @@
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "alien_sprite.h"
+#include "render.h"
+#include "display.h"
+#include "font_rom.h"
+#include "rack.h"
+#include "scene_attract.h"
+#include "scene_demo.h"
+#include "screen.h"
+#include "sprites.h"
+
+#ifdef HAVE_GTK
+#include <gtk/gtk.h>
+#endif
+
+static int g_fails;
+
+static void fail(const char *name, const char *detail)
+{
+    fprintf(stderr, "FAIL %s: %s\n", name, detail);
+    g_fails++;
+}
+
+static void pass(const char *name)
+{
+    printf("PASS %s\n", name);
+}
+
+static int mkdir_p(const char *path)
+{
+    if (mkdir(path, 0755) == 0 || errno == EEXIST) {
+        return 0;
+    }
+    perror(path);
+    return -1;
+}
+
+static int write_ppm(const char *path, const uint32_t *pixels, int w, int h)
+{
+    FILE *fp = fopen(path, "wb");
+    if (!fp) {
+        perror(path);
+        return -1;
+    }
+    fprintf(fp, "P6\n%d %d\n255\n", w, h);
+    for (int i = 0; i < w * h; i++) {
+        uint32_t p = pixels[i];
+        unsigned char rgb[3] = {
+            (unsigned char)(p & 0xFF),
+            (unsigned char)((p >> 8) & 0xFF),
+            (unsigned char)((p >> 16) & 0xFF),
+        };
+        if (fwrite(rgb, 1, 3, fp) != 3) {
+            fclose(fp);
+            return -1;
+        }
+    }
+    fclose(fp);
+    return 0;
+}
+
+static void landscape_centroid(const uint32_t *land, int *cx, int *cy, int *n)
+{
+    long sx = 0, sy = 0;
+    int count = 0;
+    for (int y = 0; y < SCREEN_HEIGHT; y++) {
+        for (int x = 0; x < SCREEN_WIDTH; x++) {
+            uint32_t p = land[y * SCREEN_WIDTH + x];
+            if ((p & 0x00FFFFFF) != 0) {
+                sx += x;
+                sy += y;
+                count++;
+            }
+        }
+    }
+    *n = count;
+    if (count == 0) {
+        *cx = *cy = -1;
+        return;
+    }
+    *cx = (int)(sx / count);
+    *cy = (int)(sy / count);
+}
+
+static int dump_landscape(const char *out_dir, const char *name,
+                          void (*draw)(uint8_t *), uint32_t *land)
+{
+    uint8_t vram[VRAM_SIZE];
+    vram_clear(vram);
+    draw(vram);
+    vram_write_rgb(vram, land);
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s.ppm", out_dir, name);
+    if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
+        return -1;
+    }
+    printf("wrote %s (%dx%d landscape, no rotate)\n", path, SCREEN_WIDTH, SCREEN_HEIGHT);
+    return 0;
+}
+
+/* CnvtPixNumber: MOV A,L / ANI 0x07. pix_h=0x30 → H&7=0; pix_l=0x23 → L&7=3. */
+static void check_shifter_uses_pix_l(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    vram_clear(vram);
+    vram_blit_shifted(vram, 0x30, 0x23, spr_player_ship_data, 16);
+
+    int idx = vram_index_pixel(0x30, 0x23);
+    /* PlayerSprite row 2 is 0x0F. Shift 3 → first VRAM byte 0x78. H&7=0 would leave 0x0F. */
+    uint8_t got = vram[idx + 2 * VRAM_STRIDE];
+    if (got != 0x78) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "row2 byte=0x%02X want 0x78 (shift=pix_l&7=3)", got);
+        fail("check_shifter_uses_pix_l", buf);
+        return;
+    }
+    pass("check_shifter_uses_pix_l");
+}
+
+static void check_player_landscape_top(void)
+{
+    if (PLAYER_PIX_L != 0x20 || PLAYER_PIX_H != 0x30) {
+        fail("check_player_landscape_top", "player HL is not ROM mirror 1B1A (0x20/0x30)");
+        return;
+    }
+
+    uint8_t vram[VRAM_SIZE];
+    uint32_t land[SCREEN_WIDTH * SCREEN_HEIGHT];
+    vram_clear(vram);
+    scene_attract_draw_player(vram);
+    vram_write_rgb(vram, land);
+
+    int cx, cy, n;
+    landscape_centroid(land, &cx, &cy, &n);
+    if (n <= 0) {
+        fail("check_player_landscape_top", "player drew no lit pixels");
+        return;
+    }
+    /* HL=0x3020 → landscape y = 0x30-0x20 = 16, x = 0x20 = 32. Wrong 0x80/0xD0 lands near y=176. */
+    if (cy > 40 || cx < 24 || cx > 48) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "player centroid (%d,%d) want landscape top near (32,24)", cx, cy);
+        fail("check_player_landscape_top", buf);
+        return;
+    }
+    pass("check_player_landscape_top");
+}
+
+static void check_rack_bunkers_aliens(void)
+{
+    uint8_t vram[VRAM_SIZE];
+
+    vram_clear(vram);
+    scene_attract_draw_rack(vram);
+    int rack_lit = vram_lit_count(vram);
+    int expect_rack = 0;
+    for (int row = 0; row < RACK_ROWS; row++) {
+        const Sprite *spr = alien_sprite_for_row(row, 0);
+        expect_rack += RACK_COLS * sprite_lit_count(spr->data, spr->byte_count);
+    }
+    if (rack_lit != expect_rack) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "rack lit=%d want %d (55 aliens, shift 0)", rack_lit, expect_rack);
+        fail("check_rack_bunkers_aliens", buf);
+        return;
+    }
+
+    int live = 0;
+    for (int idx = 0; idx < RACK_ALIEN_COUNT; idx++) {
+        int row = idx / RACK_COLS;
+        int col = idx % RACK_COLS;
+        uint8_t pix_l = (uint8_t)(RACK_REF_PIX_L + row * RACK_STEP);
+        uint8_t pix_h = (uint8_t)(RACK_REF_PIX_H + col * RACK_STEP);
+        int base = vram_index_pixel(pix_h, pix_l);
+        int slot_lit = 0;
+        for (int r = 0; r < 16; r++) {
+            slot_lit += sprite_lit_count(&vram[base + r * VRAM_STRIDE], 1);
+            slot_lit += sprite_lit_count(&vram[base + r * VRAM_STRIDE + 1], 1);
+        }
+        if (slot_lit == 0) {
+            char buf[80];
+            snprintf(buf, sizeof buf, "alien index %d at HL pix_h=0x%02X pix_l=0x%02X is empty",
+                     idx, pix_h, pix_l);
+            fail("check_rack_bunkers_aliens", buf);
+            return;
+        }
+        live++;
+    }
+    if (live != 55) {
+        fail("check_rack_bunkers_aliens", "expected 55 live alien slots");
+        return;
+    }
+
+    vram_clear(vram);
+    scene_attract_draw_shields(vram);
+    int shield_lit = vram_lit_count(vram);
+    int one = sprite_lit_count(spr_shield_template_data, spr_shield_template_data_len);
+    if (shield_lit != 4 * one) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "shield lit=%d want %d (4 × template)", shield_lit, 4 * one);
+        fail("check_rack_bunkers_aliens", buf);
+        return;
+    }
+
+    /* Live CopyShields VRAM: first bunker y=32, then +45 rows (0x05A0). */
+    for (int i = 0; i < 4; i++) {
+        int y0 = 32 + i * 45;
+        int lit = 0;
+        for (int y = y0; y < y0 + 22; y++) {
+            for (int x = 48; x < 64; x++) {
+                int idx = y * VRAM_STRIDE + (x >> 3);
+                if (vram[idx] & (1u << (x & 7))) {
+                    lit++;
+                }
+            }
+        }
+        if (lit == 0) {
+            char buf[80];
+            snprintf(buf, sizeof buf, "bunker %d missing at landscape y=%d", i, y0);
+            fail("check_rack_bunkers_aliens", buf);
+            return;
+        }
+        if (i < 3) {
+            int gap_lit = 0;
+            for (int y = y0 + 22; y < y0 + 45; y++) {
+                for (int x = 48; x < 64; x++) {
+                    int idx = y * VRAM_STRIDE + (x >> 3);
+                    if (vram[idx] & (1u << (x & 7))) {
+                        gap_lit++;
+                    }
+                }
+            }
+            if (gap_lit != 0) {
+                char buf[80];
+                snprintf(buf, sizeof buf, "bunker %d gap after y=%d is not empty", i, y0 + 21);
+                fail("check_rack_bunkers_aliens", buf);
+                return;
+            }
+        }
+    }
+
+    vram_clear(vram);
+    scene_attract_draw(vram);
+    int full = vram_lit_count(vram);
+    if (full < rack_lit + shield_lit) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "full scene lit=%d < rack+shields %d", full, rack_lit + shield_lit);
+        fail("check_rack_bunkers_aliens", buf);
+        return;
+    }
+    pass("check_rack_bunkers_aliens");
+}
+
+static void check_font_glyphs(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    vram_clear(vram);
+    scene_attract_draw_status(vram);
+    /* DrawScoreHead at screen 0x241E (DrawScoreHead LXI H,0x241E). */
+    int idx = vram_index_screen(0x24, 0x1E);
+    int lit = 0;
+    for (int i = 0; i < 28; i++) {
+        for (int row = 0; row < 8; row++) {
+            lit += sprite_lit_count(&vram[idx + i * 0x100 + row * VRAM_STRIDE], 1);
+        }
+    }
+    if (lit < 20) {
+        char buf[80];
+        snprintf(buf, sizeof buf, "score header lit=%d; DrawChar path looks empty", lit);
+        fail("check_font_glyphs", buf);
+        return;
+    }
+    pass("check_font_glyphs");
+}
+
+static int rgb_lit_count(const uint32_t *rgb, int n)
+{
+    int lit = 0;
+    for (int i = 0; i < n; i++) {
+        if ((rgb[i] & 0x00FFFFFFu) != 0) {
+            lit++;
+        }
+    }
+    return lit;
+}
+
+static void playfield_background(uint8_t *vram)
+{
+    vram_clear(vram);
+    scene_attract_draw_status(vram);
+    scene_attract_draw_shields(vram);
+    scene_attract_draw_player(vram);
+}
+
+static int alien_slot_lit(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
+{
+    int base = vram_index_pixel(pix_h, pix_l);
+    int slot_lit = 0;
+    if (base < 0) {
+        return 0;
+    }
+    for (int r = 0; r < 16; r++) {
+        slot_lit += sprite_lit_count(&vram[base + r * VRAM_STRIDE], 1);
+        slot_lit += sprite_lit_count(&vram[base + r * VRAM_STRIDE + 1], 1);
+    }
+    return slot_lit;
+}
+
+static void check_alien_march(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+
+    /* ROM DrawAlien paints one live alien per frame. Alien 0 is type A, 60 lit bits. */
+    playfield_background(vram);
+    rack_init(&rack);
+    if (rack.wait != 1 || rack.index != 0 || rack.ref_l != 0x78 || rack.ref_h != 0x38 ||
+        rack.delta_h != 0x02 || rack.frame != 0) {
+        fail("check_alien_march", "rack_init does not match ROM mirror 1B00");
+        return;
+    }
+    rack_tick(&rack, vram);
+    if (rack.index != 0 || rack.wait != 0 ||
+        alien_slot_lit(vram, 0x38, 0x78) == 0 || alien_slot_lit(vram, 0x48, 0x78) != 0) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "first tick index=%u wait=%u slot0=%d slot1=%d; DrawAlien paints index 0 only",
+                 rack.index, rack.wait, alien_slot_lit(vram, 0x38, 0x78), alien_slot_lit(vram, 0x48, 0x78));
+        fail("check_alien_march", buf);
+        return;
+    }
+
+    rack_tick(&rack, vram);
+    if (rack.index != 1 || alien_slot_lit(vram, 0x48, 0x78) == 0) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "second tick index=%u slot1=%d; one alien step per 1/60s",
+                 rack.index, alien_slot_lit(vram, 0x48, 0x78));
+        fail("check_alien_march", buf);
+        return;
+    }
+
+    for (int i = 2; i < 55; i++) {
+        rack_tick(&rack, vram);
+    }
+    if (rack.index != 54 || rack.ref_h != 0x38 || rack.frame != 0 || rack_live_count(&rack) != 55) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "after 55 ticks index=%u ref_h=%02X frame=%u live=%d",
+                 rack.index, rack.ref_h, rack.frame, rack_live_count(&rack));
+        fail("check_alien_march", buf);
+        return;
+    }
+
+    /* CursorNextAlien CPI 0x37 → MoveRefAlien: 200A += 2, frame toggles, index 0. */
+    rack_tick(&rack, vram);
+    if (rack.index != 0 || rack.ref_h != 0x3A || rack.ref_l != 0x78 || rack.frame != 1) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "wrap index=%u ref=%02X%02X frame=%u want index 0 ref 3A78 frame 1",
+                 rack.index, rack.ref_h, rack.ref_l, rack.frame);
+        fail("check_alien_march", buf);
+        return;
+    }
+
+    /* A removed row is skipped inside one CursorNextAlien, and the cycle shortens. */
+    playfield_background(vram);
+    rack_init(&rack);
+    for (int i = 0; i < 22; i++) {
+        rack_tick(&rack, vram);
+    }
+    if (rack.index != 21) {
+        char buf[64];
+        snprintf(buf, sizeof buf, "setup index=%u want 21 before removing row 2", rack.index);
+        fail("check_alien_march", buf);
+        return;
+    }
+    rack_remove_row(&rack, vram, 2);
+    if (rack_live_count(&rack) != 44) {
+        char buf[64];
+        snprintf(buf, sizeof buf, "after removing row 2 live=%d want 44", rack_live_count(&rack));
+        fail("check_alien_march", buf);
+        return;
+    }
+    rack_tick(&rack, vram);
+    if (rack.index != 33) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "dead row 2 left index=%u want 33 (skip 22..32 in one cursor step)",
+                 rack.index);
+        fail("check_alien_march", buf);
+        return;
+    }
+    /* Row 2 sprites must be gone: indices 22..32 were drawn before the removal. */
+    for (int idx = 22; idx <= 32; idx++) {
+        int row = idx / 11;
+        int col = idx % 11;
+        uint8_t pix_l = (uint8_t)(0x78 + row * 0x10);
+        uint8_t pix_h = (uint8_t)(0x38 + col * 0x10);
+        int base = vram_index_pixel(pix_h, pix_l);
+        int slot_lit = 0;
+        for (int r = 0; r < 16; r++) {
+            slot_lit += sprite_lit_count(&vram[base + r * VRAM_STRIDE], 1);
+            slot_lit += sprite_lit_count(&vram[base + r * VRAM_STRIDE + 1], 1);
+        }
+        if (slot_lit != 0) {
+            char buf[80];
+            snprintf(buf, sizeof buf, "removed row alien %d still lit (%d)", idx, slot_lit);
+            fail("check_alien_march", buf);
+            return;
+        }
+    }
+
+    /* Whole top row gone from the start: 44 draws, then the rack steps. */
+    playfield_background(vram);
+    rack_init(&rack);
+    rack_remove_row(&rack, vram, 4);
+    for (int i = 0; i < 44; i++) {
+        rack_tick(&rack, vram);
+    }
+    if (rack.index != 43 || rack.ref_h != 0x38 || rack_live_count(&rack) != 44) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "row 4 removed: after 44 ticks index=%u ref_h=%02X live=%d",
+                 rack.index, rack.ref_h, rack_live_count(&rack));
+        fail("check_alien_march", buf);
+        return;
+    }
+    rack_tick(&rack, vram);
+    if (rack.ref_h != 0x3A || rack.frame != 1 || rack.index != 0) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "row 4 removed: wrap ref_h=%02X frame=%u index=%u want 3A/1/0",
+                 rack.ref_h, rack.frame, rack.index);
+        fail("check_alien_march", buf);
+        return;
+    }
+
+    /* RackBump: right edge 0x3EA4, then MoveRefAlien adds 200E=F8 to 2009 and FE to 200A. */
+    playfield_background(vram);
+    rack_init(&rack);
+    int dropped = 0;
+    for (int i = 0; i < 60 * 12; i++) {
+        rack_tick(&rack, vram);
+        if (rack.ref_l != 0x78) {
+            dropped = 1;
+            break;
+        }
+    }
+    if (!dropped || rack.ref_l != 0x70 || rack.direction != 1 || rack.delta_h != 0xFE) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "drop ref_l=%02X dir=%u delta_h=%02X want L 70 dir 1 delta FE",
+                 rack.ref_l, rack.direction, rack.delta_h);
+        fail("check_alien_march", buf);
+        return;
+    }
+    /* Drop tick already redrew index 0. 54 more ticks redraw the rest at L=70.
+     * Shift 0: the old sprite byte is landscape x=0x78. DrawSprite's second byte clears it. */
+    for (int i = 0; i < 54; i++) {
+        rack_tick(&rack, vram);
+    }
+    if (rack.ref_l != 0x70 || rack.index != 54) {
+        char buf[80];
+        snprintf(buf, sizeof buf, "after drop redraw ref_l=%02X index=%u want 70/54", rack.ref_l, rack.index);
+        fail("check_alien_march", buf);
+        return;
+    }
+    for (int row = 0; row < RACK_ROWS; row++) {
+        for (int col = 0; col < RACK_COLS; col++) {
+            uint8_t pix_h = (uint8_t)(rack.ref_h + col * RACK_STEP);
+            int y0 = pix_h - 0x20;
+            int old_bits = 0;
+            int new_bits = 0;
+            for (int y = y0; y < y0 + 16; y++) {
+                old_bits += sprite_lit_count(&vram[y * VRAM_STRIDE + (0x78 + row * RACK_STEP) / 8], 1);
+                new_bits += sprite_lit_count(&vram[y * VRAM_STRIDE + (0x70 + row * RACK_STEP) / 8], 1);
+            }
+            if (old_bits != 0 || new_bits == 0) {
+                char buf[112];
+                snprintf(buf, sizeof buf, "drop row %d col %d old_bits=%d new_bits=%d",
+                         row, col, old_bits, new_bits);
+                fail("check_alien_march", buf);
+                return;
+            }
+        }
+    }
+
+    pass("check_alien_march");
+}
+
+static void check_demo_all(void)
+{
+    if (sprite_catalog_count != 22 || FONT_GLYPH_COUNT != 64) {
+        fail("check_demo_all", "catalog is not 22 sprites and 64 glyphs");
+        return;
+    }
+
+    uint32_t font[DEMO_FONT_WIDTH * DEMO_FONT_HEIGHT];
+    demo_draw_font_sheet(font);
+    int font_expect = 0;
+    for (int code = 0; code < FONT_GLYPH_COUNT; code++) {
+        font_expect += demo_glyph_lit(font_glyphs[code]) * DEMO_SCALE * DEMO_SCALE;
+    }
+    int font_got = rgb_lit_count(font, DEMO_FONT_WIDTH * DEMO_FONT_HEIGHT);
+    if (font_got != font_expect) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "font sheet lit=%d want %d", font_got, font_expect);
+        fail("check_demo_all", buf);
+        return;
+    }
+
+    uint32_t sheet[DEMO_SPRITE_SHEET_WIDTH * DEMO_SPRITE_SHEET_HEIGHT];
+    demo_draw_sprite_sheet(sheet);
+    int sprite_expect = 0;
+    for (size_t i = 0; i < sprite_catalog_count; i++) {
+        int visible = demo_sprite_visible_lit(&sprite_catalog[i]);
+        if (visible <= 0) {
+            char buf[96];
+            snprintf(buf, sizeof buf, "sprite %s has no visible bits", sprite_catalog[i].id);
+            fail("check_demo_all", buf);
+            return;
+        }
+        sprite_expect += visible * DEMO_SCALE * DEMO_SCALE;
+    }
+    int sprite_got = rgb_lit_count(sheet, DEMO_SPRITE_SHEET_WIDTH * DEMO_SPRITE_SHEET_HEIGHT);
+    if (sprite_got != sprite_expect) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "sprite sheet lit=%d want %d", sprite_got, sprite_expect);
+        fail("check_demo_all", buf);
+        return;
+    }
+    pass("check_demo_all");
+}
+
+static int dump_demo_images(const char *out_dir)
+{
+    uint32_t font[DEMO_FONT_WIDTH * DEMO_FONT_HEIGHT];
+    demo_draw_font_sheet(font);
+    char path[512];
+    snprintf(path, sizeof path, "%s/demo_font.ppm", out_dir);
+    if (write_ppm(path, font, DEMO_FONT_WIDTH, DEMO_FONT_HEIGHT) != 0) {
+        return -1;
+    }
+    printf("wrote %s (%dx%d, %d glyphs)\n", path, DEMO_FONT_WIDTH, DEMO_FONT_HEIGHT, FONT_GLYPH_COUNT);
+
+    uint32_t sheet[DEMO_SPRITE_SHEET_WIDTH * DEMO_SPRITE_SHEET_HEIGHT];
+    demo_draw_sprite_sheet(sheet);
+    snprintf(path, sizeof path, "%s/demo_sprites.ppm", out_dir);
+    if (write_ppm(path, sheet, DEMO_SPRITE_SHEET_WIDTH, DEMO_SPRITE_SHEET_HEIGHT) != 0) {
+        return -1;
+    }
+    printf("wrote %s (%dx%d, %zu sprites)\n", path, DEMO_SPRITE_SHEET_WIDTH, DEMO_SPRITE_SHEET_HEIGHT,
+           sprite_catalog_count);
+
+    uint32_t one[DEMO_SPRITE_IMAGE_MAX_W * DEMO_SPRITE_IMAGE_MAX_H];
+    for (size_t i = 0; i < sprite_catalog_count; i++) {
+        int w = 0;
+        int h = 0;
+        demo_draw_sprite_image(&sprite_catalog[i], one, &w, &h);
+        snprintf(path, sizeof path, "%s/demo_sprite_%s.ppm", out_dir, sprite_catalog[i].id);
+        if (write_ppm(path, one, w, h) != 0) {
+            return -1;
+        }
+        printf("wrote %s (%dx%d)\n", path, w, h);
+    }
+    return 0;
+}
+
+#ifdef HAVE_GTK
+static uint32_t *g_show_pixels;
+static int g_show_scale = 2;
+
+static gboolean on_draw(GtkWidget *widget, cairo_t *cr, gpointer data)
+{
+    (void)data;
+    int w = PORTRAIT_WIDTH * g_show_scale;
+    int h = PORTRAIT_HEIGHT * g_show_scale;
+    gtk_widget_set_size_request(widget, w, h);
+    for (int y = 0; y < PORTRAIT_HEIGHT; y++) {
+        for (int x = 0; x < PORTRAIT_WIDTH; x++) {
+            uint32_t p = g_show_pixels[y * PORTRAIT_WIDTH + x];
+            cairo_set_source_rgb(cr,
+                                 ((p >> 0) & 0xFF) / 255.0,
+                                 ((p >> 8) & 0xFF) / 255.0,
+                                 ((p >> 16) & 0xFF) / 255.0);
+            cairo_rectangle(cr, x * g_show_scale, y * g_show_scale, g_show_scale, g_show_scale);
+            cairo_fill(cr);
+        }
+    }
+    return FALSE;
+}
+
+static void show_gtk(uint32_t *portrait)
+{
+    g_show_pixels = portrait;
+    gtk_init(0, NULL);
+    GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(win), "invaders-native scene_attract");
+    gtk_window_set_default_size(GTK_WINDOW(win), PORTRAIT_WIDTH * g_show_scale, PORTRAIT_HEIGHT * g_show_scale);
+    GtkWidget *area = gtk_drawing_area_new();
+    gtk_container_add(GTK_CONTAINER(win), area);
+    g_signal_connect(win, "destroy", G_CALLBACK(gtk_main_quit), NULL);
+    g_signal_connect(area, "draw", G_CALLBACK(on_draw), NULL);
+    gtk_widget_show_all(win);
+    gtk_main();
+}
+#endif
+
+int main(int argc, char **argv)
+{
+    const char *out_dir = ".";
+    int one = 0;
+    int show = 0;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
+            out_dir = argv[++i];
+        } else if (strcmp(argv[i], "--one") == 0) {
+            one = 1;
+        } else if (strcmp(argv[i], "--show") == 0) {
+            show = 1;
+        } else {
+            fprintf(stderr, "usage: %s [-o dir] [--one] [--show]\n", argv[0]);
+            return 2;
+        }
+    }
+
+    if (mkdir_p(out_dir) != 0) {
+        return 1;
+    }
+
+    uint32_t land[SCREEN_WIDTH * SCREEN_HEIGHT];
+
+    if (one) {
+        if (dump_landscape(out_dir, "one_alien", scene_one_alien_center, land) != 0) {
+            return 1;
+        }
+        return 0;
+    }
+
+    check_shifter_uses_pix_l();
+    check_player_landscape_top();
+    check_rack_bunkers_aliens();
+    check_font_glyphs();
+    check_demo_all();
+    check_alien_march();
+
+    if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
+        dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||
+        dump_landscape(out_dir, "scene_rack", scene_attract_draw_rack, land) != 0 ||
+        dump_landscape(out_dir, "scene_shields", scene_attract_draw_shields, land) != 0 ||
+        dump_landscape(out_dir, "scene_status", scene_attract_draw_status, land) != 0 ||
+        dump_landscape(out_dir, "scene_attract", scene_attract_draw, land) != 0 ||
+        dump_demo_images(out_dir) != 0) {
+        return 1;
+    }
+
+    if (g_fails) {
+        fprintf(stderr, "%d check(s) failed\n", g_fails);
+        return 1;
+    }
+
+    /* Landscape march frame after the first rack step. PPM stays unrotated. */
+    {
+        uint8_t vram[VRAM_SIZE];
+        Rack rack;
+        scene_attract_draw_base(vram);
+        rack_init(&rack);
+        for (int i = 0; i < 56; i++) {
+            rack_tick(&rack, vram);
+        }
+        vram_write_rgb(vram, land);
+        char path[512];
+        snprintf(path, sizeof path, "%s/scene_march.ppm", out_dir);
+        if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
+            return 1;
+        }
+        printf("wrote %s (%dx%d landscape, no rotate)\n", path, SCREEN_WIDTH, SCREEN_HEIGHT);
+    }
+
+    printf("all checks passed\n");
+
+    if (show) {
+#ifdef HAVE_GTK
+        uint8_t vram[VRAM_SIZE];
+        uint32_t portrait[PORTRAIT_WIDTH * PORTRAIT_HEIGHT];
+        scene_attract_draw(vram);
+        vram_write_rgb(vram, land);
+        display_compose_frame(land, portrait);
+        show_gtk(portrait);
+#else
+        fprintf(stderr, "--show requires GTK (rebuild with gtk+-3.0)\n");
+        return 1;
+#endif
+    }
+    return 0;
+}
