@@ -1,0 +1,9 @@
+# Build / host artifacts
+invaders-native
+render-scene-test
+*.o
+.deps/
+*.ppm
+
+# Generated sprites (regenerate via tools/extract_sprites.py)
+assets/sprites/generated/
