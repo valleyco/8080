@@ -13,6 +13,8 @@ typedef struct {
     uint8_t pix_l;    /* 201A */
     uint8_t pix_h;    /* 201B */
     uint8_t rows;     /* 201C */
+    uint8_t shots_ok; /* 2069, set after 206A counts down from 30 */
+    uint8_t fire_delay; /* 206A, mirror 1B6A = 30 */
 } Player;
 
 void player_init(Player *player);

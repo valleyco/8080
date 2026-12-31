@@ -128,6 +128,19 @@ void saucer_arm_next(Saucer *saucer, uint8_t shot_count)
     }
 }
 
+void saucer_game_obj4(Saucer *saucer, const Rack *rack, uint8_t *vram, uint8_t beam,
+                      uint8_t shot_sync, uint8_t squiggly)
+{
+    saucer->shot_sync = shot_sync;
+    saucer->squiggly = squiggly;
+    game_obj4(saucer, rack, vram, beam);
+}
+
+void saucer_time(Saucer *saucer, const Rack *rack)
+{
+    time_to_saucer(saucer, rack);
+}
+
 void saucer_tick(Saucer *saucer, const Rack *rack, uint8_t *vram)
 {
     /* ScanLine96: beam flag 0, objects from 2020, then the object-2 timer visit. */

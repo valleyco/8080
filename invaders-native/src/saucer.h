@@ -27,3 +27,9 @@ void saucer_tick(Saucer *saucer, const Rack *rack, uint8_t *vram);
 
 /* EndOfBlowup: if 2084 is 0, odd 208F starts H 29 delta +2, even starts H E0 delta -2. */
 void saucer_arm_next(Saucer *saucer, uint8_t shot_count);
+
+/* GameObj4 saucer path. shot_sync is 2080. squiggly is 2056. */
+void saucer_game_obj4(Saucer *saucer, const Rack *rack, uint8_t *vram, uint8_t beam,
+                      uint8_t shot_sync, uint8_t squiggly);
+
+void saucer_time(Saucer *saucer, const Rack *rack);

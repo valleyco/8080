@@ -40,6 +40,9 @@ void player_init(Player *player)
     player->pix_l = 0x20;
     player->pix_h = 0x30;
     player->rows = 0x10;
+    /* Mirror 1B68/1B69/1B6A: 2068=01, 2069=00, 206A=30. */
+    player->shots_ok = 0x00;
+    player->fire_delay = 0x30;
 }
 
 void player_tick(Player *player, uint8_t *vram, int right, int left)
@@ -49,6 +52,14 @@ void player_tick(Player *player, uint8_t *vram, int right, int left)
     }
     if (timer_pending(player)) {
         return;
+    }
+
+    /* GameObj0: while 2069 is 0, DCR 206A. When 206A reaches 0, 2069 becomes 1. */
+    if (!player->shots_ok) {
+        player->fire_delay--;
+        if (player->fire_delay == 0) {
+            player->shots_ok = 1;
+        }
     }
 
     /* GameObj0: two RLC then right, one more RLC then left. Right wins if both are set. */

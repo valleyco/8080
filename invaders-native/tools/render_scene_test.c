@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "alien_shot.h"
 #include "alien_sprite.h"
 #include "render.h"
 #include "display.h"
@@ -910,6 +911,110 @@ static void check_player_shot(void)
     pass("check_player_shot");
 }
 
+static void check_alien_shot(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+    Saucer saucer;
+    Player player;
+    AlienShots shots;
+
+    scene_attract_draw_base(vram);
+    rack_init(&rack);
+    saucer_init(&saucer);
+    player_init(&player);
+    alien_shots_init(&shots);
+    /* Mirror 1B32 timer 02, 1B7E is outside this check. 207E starts FC. 206A starts 30. */
+    if (shots.obj2_timer != 0x02 || shots.delta_l != 0xFC || shots.roll.blow != 0x04 ||
+        shots.plunger.use_table != 0x01 || shots.squiggly.spr_lo != 0xD0 ||
+        player.fire_delay != 0x30 || player.shots_ok != 0) {
+        fail("check_alien_shot", "alien_shots_init does not match ROM mirror shot slots");
+        return;
+    }
+
+    for (int i = 0; i < 128; i++) {
+        player_tick(&player, vram, 0, 0);
+        alien_shots_tick(&shots, &saucer, &rack, &player, vram);
+        if (shots.roll.status || shots.plunger.status || shots.squiggly.status) {
+            fail("check_alien_shot", "alien shot started before the player timer reached 0");
+            return;
+        }
+    }
+
+    int fired = 0;
+    for (int i = 0; i < 180; i++) {
+        player_tick(&player, vram, 0, 0);
+        alien_shots_tick(&shots, &saucer, &rack, &player, vram);
+        if (shots.roll.status & 0x80 || shots.plunger.status & 0x80 || shots.squiggly.status & 0x80) {
+            fired = 1;
+            break;
+        }
+    }
+    if (!player.shots_ok) {
+        fail("check_alien_shot", "2069 stayed clear after 206A counted down from 30");
+        return;
+    }
+    if (!fired) {
+        fail("check_alien_shot", "no alien shot became active after 2069");
+        return;
+    }
+
+    AlienShotObj *live = NULL;
+    if (shots.roll.status & 0x80) {
+        live = &shots.roll;
+    } else if (shots.plunger.status & 0x80) {
+        live = &shots.plunger;
+    } else {
+        live = &shots.squiggly;
+    }
+    uint8_t start_l = live->pix_l;
+    int moved = 0;
+    for (int i = 0; i < 12; i++) {
+        player_tick(&player, vram, 0, 0);
+        alien_shots_tick(&shots, &saucer, &rack, &player, vram);
+        if (live->pix_l != start_l) {
+            if (live->pix_l != (uint8_t)(start_l + shots.delta_l) &&
+                live->pix_l != (uint8_t)(start_l - 4)) {
+                char buf[96];
+                snprintf(buf, sizeof buf, "L %02X -> %02X; alien shot adds 207E", start_l, live->pix_l);
+                fail("check_alien_shot", buf);
+                return;
+            }
+            moved = 1;
+            break;
+        }
+    }
+    if (!moved) {
+        fail("check_alien_shot", "active alien shot did not step pix L");
+        return;
+    }
+    if (live->pix_l >= start_l) {
+        fail("check_alien_shot", "alien shot pix L must decrease toward the player");
+        return;
+    }
+    {
+        int idx = vram_index_pixel(live->pix_h, live->pix_l);
+        int lit = 0;
+        if (idx >= 0) {
+            for (int row = 0; row < live->rows; row++) {
+                int dest = idx + row * VRAM_STRIDE;
+                if (dest >= 0 && dest < VRAM_SIZE && vram[dest]) {
+                    lit = 1;
+                }
+                if (dest + 1 >= 0 && dest + 1 < VRAM_SIZE && vram[dest + 1]) {
+                    lit = 1;
+                }
+            }
+        }
+        if (!lit) {
+            fail("check_alien_shot", "DrawSprCollision did not write the alien shot sprite");
+            return;
+        }
+    }
+
+    pass("check_alien_shot");
+}
+
 static void check_demo_all(void)
 {
     if (sprite_catalog_count != 22 || FONT_GLYPH_COUNT != 64) {
@@ -1068,6 +1173,7 @@ int main(int argc, char **argv)
     check_saucer();
     check_player_move();
     check_player_shot();
+    check_alien_shot();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||
@@ -1142,6 +1248,41 @@ int main(int argc, char **argv)
         vram_write_rgb(vram, land);
         char path[512];
         snprintf(path, sizeof path, "%s/scene_shot.ppm", out_dir);
+        if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
+            return 1;
+        }
+        printf("wrote %s (%dx%d landscape, no rotate)\n", path, SCREEN_WIDTH, SCREEN_HEIGHT);
+    }
+
+    /* Landscape alien shot after HandleAlienShot fires and steps pix L. PPM stays unrotated. */
+    {
+        uint8_t vram[VRAM_SIZE];
+        Rack rack;
+        Saucer saucer;
+        Player player;
+        AlienShots shots;
+        scene_attract_draw_base(vram);
+        rack_init(&rack);
+        saucer_init(&saucer);
+        player_init(&player);
+        alien_shots_init(&shots);
+        int shown = 0;
+        for (int i = 0; i < 400; i++) {
+            rack_tick(&rack, vram);
+            player_tick(&player, vram, 0, 0);
+            alien_shots_tick(&shots, &saucer, &rack, &player, vram);
+            if ((shots.roll.status & 0x80) && !(shots.roll.status & 0x01) && shots.roll.steps > 2) {
+                shown = 1;
+                break;
+            }
+        }
+        if (!shown) {
+            fprintf(stderr, "scene_alien_shot: rolling shot did not appear\n");
+            return 1;
+        }
+        vram_write_rgb(vram, land);
+        char path[512];
+        snprintf(path, sizeof path, "%s/scene_alien_shot.ppm", out_dir);
         if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
             return 1;
         }

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "alien_shot.h"
 #include "display.h"
 #include "emu-keyboard.h"
 #include "gtk_view.h"
@@ -22,6 +23,7 @@ typedef struct {
     Saucer *saucer;
     Player *player;
     Shot *shot;
+    AlienShots *alien_shots;
     PortDevice *keyboard;
     KeyEvent key_handler;
 } Anim;
@@ -41,9 +43,9 @@ static void anim_tick(void *user)
     /* ReadInputs for player 1 is IN 01. Bit 6 is right, bit 5 is left, bit 4 is shot. */
     int port1 = anim->keyboard->read[1](anim->keyboard);
     rack_tick(anim->rack, anim->vram);
-    saucer_tick(anim->saucer, anim->rack, anim->vram);
     player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
     shot_tick(anim->shot, anim->player, anim->saucer, anim->vram, (port1 & 0x10) != 0);
+    alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
     vram_write_rgb(anim->vram, anim->landscape);
     /* Display only: same rotate and color bands as invaders/src/display.c. */
     display_compose_frame(anim->landscape, anim->portrait);
@@ -68,6 +70,7 @@ int main(int argc, char **argv)
     Saucer saucer;
     Player player;
     Shot shot;
+    AlienShots alien_shots;
     KeyEvent key_handler = NULL;
     PortDevice *keyboard = emu_keyboard_init(&key_handler);
 
@@ -76,6 +79,7 @@ int main(int argc, char **argv)
     saucer_init(&saucer);
     player_init(&player);
     shot_init(&shot);
+    alien_shots_init(&alien_shots);
     vram_write_rgb(vram, landscape);
 
     if (vram_lit_count(vram) <= 0) {
@@ -94,6 +98,7 @@ int main(int argc, char **argv)
         .saucer = &saucer,
         .player = &player,
         .shot = &shot,
+        .alien_shots = &alien_shots,
         .keyboard = keyboard,
         .key_handler = key_handler,
     };

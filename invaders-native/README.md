@@ -27,14 +27,16 @@ The player object waits until the `2010`/`2011` timer reaches 0, then `GameObj0`
 
 The player shot waits for that same timer. X or space sets `2025` to 1. `InitPlyShot` places the bolt at `202A = 201B+8` and `2029 = 28`. `MovePlyShot` adds 4 to `2029` each frame. A miss at `2029 >= D8` starts the blow-up, then the shot slot resets. Hits on aliens, shields, and the saucer are still off.
 
+Alien shots wait until `206A` counts down from `30` and `2069` is set. The rolling shot targets the player column. The plunger and squiggly shots read `ColFireTable`. Each active shot adds `207E` (`FC`, −4) to pixel L and draws with `DrawSprCollision`. A shot that reaches `L < 15` or overlaps lit VRAM blows up and the slot resets. Player death on a hit is still off.
+
 ```bash
 make -C invaders-native render-test
 ./invaders-native/render-scene-test -o invaders-native/out
 ```
 
-Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`, `scene_saucer`, `scene_shot`.
+Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`, `scene_saucer`, `scene_shot`, `scene_alien_shot`.
 
-GTK window, alien march, saucer, player ship, and player shot rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s. The first saucer appears after the rack drop and the `0x0600` timer. The ship moves after the player-object timer. X or space fires after that same timer:
+GTK window, alien march, saucer, player ship, player shot, and alien shots rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s. The first saucer appears after the rack drop and the `0x0600` timer. The ship moves after the player-object timer. X or space fires after that same timer. Alien shots start after the `206A` delay:
 
 ```bash
 make -C invaders-native gtk
