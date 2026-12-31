@@ -1,0 +1,21 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "screen.h"
+
+/* ROM mirror 1B10: timer 2010=00/2011=80, handler GameObj0, alive FF,
+ * sprite 1C60, pix L 20, pix H 30, 16 rows. */
+typedef struct {
+    uint8_t timer_lo; /* 2010 */
+    uint8_t timer_hi; /* 2011 */
+    uint8_t alive;    /* 2015, FF while the ship can move */
+    uint8_t pix_l;    /* 201A */
+    uint8_t pix_h;    /* 201B */
+    uint8_t rows;     /* 201C */
+} Player;
+
+void player_init(Player *player);
+
+/* One ScanLine224 player-object visit. right/left are port 1 bits 6 and 5. */
+void player_tick(Player *player, uint8_t *vram, int right, int left);

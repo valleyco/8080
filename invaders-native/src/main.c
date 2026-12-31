@@ -3,7 +3,10 @@
 #include <string.h>
 
 #include "display.h"
+#include "emu-keyboard.h"
 #include "gtk_view.h"
+#include "keyboard.h"
+#include "player.h"
 #include "rack.h"
 #include "render.h"
 #include "saucer.h"
@@ -16,13 +19,28 @@ typedef struct {
     uint32_t *portrait;
     Rack *rack;
     Saucer *saucer;
+    Player *player;
+    PortDevice *keyboard;
+    KeyEvent key_handler;
 } Anim;
+
+static void on_key(void *user, int keyval, int pressed)
+{
+    Anim *anim = user;
+    int key = keyboard_translate(keyval);
+    if (key && anim->key_handler) {
+        anim->key_handler(anim->keyboard, key, pressed);
+    }
+}
 
 static void anim_tick(void *user)
 {
     Anim *anim = user;
+    /* ReadInputs for player 1 is IN 01. Bit 6 is right, bit 5 is left. */
+    int port1 = anim->keyboard->read[1](anim->keyboard);
     rack_tick(anim->rack, anim->vram);
     saucer_tick(anim->saucer, anim->rack, anim->vram);
+    player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
     vram_write_rgb(anim->vram, anim->landscape);
     /* Display only: same rotate and color bands as invaders/src/display.c. */
     display_compose_frame(anim->landscape, anim->portrait);
@@ -45,14 +63,19 @@ int main(int argc, char **argv)
     uint32_t portrait[PORTRAIT_WIDTH * PORTRAIT_HEIGHT];
     Rack rack;
     Saucer saucer;
+    Player player;
+    KeyEvent key_handler = NULL;
+    PortDevice *keyboard = emu_keyboard_init(&key_handler);
 
     scene_attract_draw_base(vram);
     rack_init(&rack);
     saucer_init(&saucer);
+    player_init(&player);
     vram_write_rgb(vram, landscape);
 
     if (vram_lit_count(vram) <= 0) {
         fprintf(stderr, "playfield drew no lit pixels\n");
+        keyboard->dispose(keyboard);
         return 1;
     }
 
@@ -64,8 +87,13 @@ int main(int argc, char **argv)
         .portrait = portrait,
         .rack = &rack,
         .saucer = &saucer,
+        .player = &player,
+        .keyboard = keyboard,
+        .key_handler = key_handler,
     };
     char *gtk_argv[] = { argv[0], NULL };
-    return gtk_view_show(1, gtk_argv, portrait, PORTRAIT_WIDTH, PORTRAIT_HEIGHT, 2,
-                         snapshot_path, anim_tick, &anim);
+    int status = gtk_view_show(1, gtk_argv, portrait, PORTRAIT_WIDTH, PORTRAIT_HEIGHT, 2,
+                               snapshot_path, anim_tick, on_key, &anim);
+    keyboard->dispose(keyboard);
+    return status;
 }

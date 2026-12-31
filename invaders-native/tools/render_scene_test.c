@@ -9,6 +9,7 @@
 #include "render.h"
 #include "display.h"
 #include "font_rom.h"
+#include "player.h"
 #include "rack.h"
 #include "saucer.h"
 #include "scene_attract.h"
@@ -661,6 +662,95 @@ static void check_saucer(void)
     pass("check_saucer");
 }
 
+static int player_vram_matches(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
+{
+    int base = vram_index_pixel(pix_h, pix_l);
+    if (base < 0) {
+        return 0;
+    }
+    for (int row = 0; row < 16; row++) {
+        if (vram[base + row * VRAM_STRIDE] != spr_player_ship_data[row]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void check_player_move(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Player player;
+
+    scene_attract_draw_base(vram);
+    player_init(&player);
+    /* Mirror 1B10: 2010=00, 2011=80, 2015=FF, 201A=20, 201B=30, 201C=10. */
+    if (player.timer_lo != 0x00 || player.timer_hi != 0x80 || player.alive != 0xFF ||
+        player.pix_l != 0x20 || player.pix_h != 0x30 || player.rows != 0x10) {
+        fail("check_player_move", "player_init does not match ROM mirror 1B10");
+        return;
+    }
+
+    /* RunGameObjs decrements the 2010/2011 word. 2011 starts at 80, so 128 visits pass first. */
+    for (int i = 0; i < 128; i++) {
+        player_tick(&player, vram, 1, 0);
+        if (player.pix_h != 0x30) {
+            fail("check_player_move", "player moved before the 2010/2011 timer reached 0");
+            return;
+        }
+    }
+
+    player_tick(&player, vram, 1, 0);
+    if (player.pix_h != 0x31 || player.pix_l != 0x20) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "right H=%02X L=%02X; MovePlayerRight adds 1 to 201B",
+                 player.pix_h, player.pix_l);
+        fail("check_player_move", buf);
+        return;
+    }
+    if (!player_vram_matches(vram, player.pix_h, player.pix_l)) {
+        fail("check_player_move", "DrawSimpSprite did not write PlayerSprite at the new HL");
+        return;
+    }
+    /* PlayerSprite row 0 is 00, so the vacated scanline stays blank without an erase. */
+    {
+        int old = vram_index_pixel(0x30, 0x20);
+        if (old < 0 || vram[old] != 0) {
+            fail("check_player_move", "player left a trail at the previous H");
+            return;
+        }
+    }
+
+    player_tick(&player, vram, 0, 1);
+    if (player.pix_h != 0x30 || player.pix_l != 0x20) {
+        fail("check_player_move", "MovePlayerLeft subtracts 1 from 201B");
+        return;
+    }
+
+    player.pix_h = 0xD9;
+    player_tick(&player, vram, 1, 0);
+    if (player.pix_h != 0xD9) {
+        fail("check_player_move", "MovePlayerRight must stop at 201B D9");
+        return;
+    }
+
+    player.pix_h = 0x30;
+    player_tick(&player, vram, 0, 1);
+    if (player.pix_h != 0x30) {
+        fail("check_player_move", "MovePlayerLeft must stop at 201B 30");
+        return;
+    }
+
+    /* GameObj0 tests right before left, so both keys move right. */
+    player.pix_h = 0x40;
+    player_tick(&player, vram, 1, 1);
+    if (player.pix_h != 0x41) {
+        fail("check_player_move", "right and left together must take MovePlayerRight");
+        return;
+    }
+
+    pass("check_player_move");
+}
+
 static void check_demo_all(void)
 {
     if (sprite_catalog_count != 22 || FONT_GLYPH_COUNT != 64) {
@@ -817,6 +907,7 @@ int main(int argc, char **argv)
     check_demo_all();
     check_alien_march();
     check_saucer();
+    check_player_move();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||

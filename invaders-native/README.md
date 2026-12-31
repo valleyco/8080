@@ -23,6 +23,8 @@ Alien march runs at 1/60 s: one `DrawAlien` and one `CursorNextAlien` per frame,
 
 The saucer waits until the rack drops, then `TimeToSaucer` counts `0x0600` frames. `GameObj4` draws `SpriteSaucer` with `DrawSimpSprite` and steps pixel H by 2 when `2080` is 2.
 
+The player object waits until the `2010`/`2011` timer reaches 0, then `GameObj0` moves `201B` by 1 and redraws `PlayerSprite`. Left is Left or Z. Right is Right or C.
+
 ```bash
 make -C invaders-native render-test
 ./invaders-native/render-scene-test -o invaders-native/out
@@ -30,7 +32,7 @@ make -C invaders-native render-test
 
 Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`, `scene_saucer`.
 
-GTK window, alien march and saucer rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s. The first saucer appears after the rack drop and the `0x0600` timer:
+GTK window, alien march, saucer, and player ship rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s. The first saucer appears after the rack drop and the `0x0600` timer. The ship moves after the player-object timer:
 
 ```bash
 make -C invaders-native gtk

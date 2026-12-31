@@ -10,6 +10,7 @@ static int g_scale = 2;
 static const char *g_snapshot_path;
 static int g_snapshot_done;
 static GtkViewTick g_tick;
+static GtkViewKey g_key;
 static void *g_tick_user;
 static GtkWidget *g_area;
 static gint64 g_next_tick_us;
@@ -71,8 +72,23 @@ static gboolean on_tick(gpointer data)
     return G_SOURCE_CONTINUE;
 }
 
+static gboolean on_key(GtkWidget *widget, GdkEventKey *event, gpointer data)
+{
+    (void)widget;
+    (void)data;
+    if (!g_key) {
+        return FALSE;
+    }
+    if (event->type != GDK_KEY_PRESS && event->type != GDK_KEY_RELEASE) {
+        return FALSE;
+    }
+    g_key(g_tick_user, (int)event->keyval, event->type == GDK_KEY_PRESS);
+    return TRUE;
+}
+
 int gtk_view_show(int argc, char **argv, uint32_t *rgb, int width, int height,
-                  int scale, const char *snapshot_path, GtkViewTick tick, void *user)
+                  int scale, const char *snapshot_path, GtkViewTick tick, GtkViewKey key,
+                  void *user)
 {
     if (!rgb || width < 1 || height < 1 || scale < 1) {
         return 1;
@@ -84,6 +100,7 @@ int gtk_view_show(int argc, char **argv, uint32_t *rgb, int width, int height,
     g_snapshot_path = snapshot_path;
     g_snapshot_done = 0;
     g_tick = tick;
+    g_key = key;
     g_tick_user = user;
     g_area = NULL;
 
@@ -97,6 +114,9 @@ int gtk_view_show(int argc, char **argv, uint32_t *rgb, int width, int height,
     gtk_container_add(GTK_CONTAINER(win), area);
     g_signal_connect(win, "destroy", G_CALLBACK(gtk_main_quit), NULL);
     g_signal_connect(area, "draw", G_CALLBACK(on_draw), NULL);
+    g_signal_connect(win, "key-press-event", G_CALLBACK(on_key), NULL);
+    g_signal_connect(win, "key-release-event", G_CALLBACK(on_key), NULL);
+    gtk_widget_add_events(win, GDK_KEY_PRESS_MASK | GDK_KEY_RELEASE_MASK);
     gtk_widget_show_all(win);
     g_area = area;
     if (g_tick) {
