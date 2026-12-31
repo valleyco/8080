@@ -7,7 +7,7 @@ Open repo **`valleyco/8080`**, branch **`cursor/native-display-scene-6e4a`**. Pa
 ```text
 Read and follow invaders-native/prompt.md in full.
 
-Session scope: Phase 0 only — static first scene (5×11 rack, four bunkers, player from ROM mirror bytes at 1B1A, score/font glyphs). Simulation in landscape VRAM / ROM HL coords; rotate only at display compose (see ../invaders/src/display.c). Use invaders.asm and tools/extract_sprites.py; read documents/coordinate-model.md before placing anything.
+Session scope: Phase 0 only — static first scene (5×11 rack, four bunkers, player from ROM mirror bytes at 1B1A, score/font glyphs). Simulation in landscape VRAM / ROM HL coords; rotate only at display compose (see ../invaders/src/display.c). Use invaders.asm and tools/extract_sprites.py; read documents/coordinate-model.md before placing anything. invaders.asm opcodes and data are correct; comments in that listing may be wrong.
 
 Do NOT port the abandoned cursor/native-play-slice-6e4a game loop (no game_tick, shots, collision, or alien march yet).
 
@@ -43,7 +43,7 @@ Rebuild `invaders-native/` the way the original game likely evolved: **prove the
 1. **Simulation** = landscape **256×224**, 1 bpp VRAM, coordinates = ROM **pixel `HL` (high/low bytes)** → `CnvtPixNumber` / `ConvToScr` / `DrawSprite` (`invaders.asm`).
 2. **Never** implement playfield logic in portrait axes, GTK coordinates, or “what looks right” after rotation.
 3. **Host:** one **90° rotate** when building the GTK image (`frame_rotate_portrait` + color bands), same class of algorithm as the reference `invaders` emulator.
-4. **Trust opcodes and ROM mirror bytes**, not `{ram.*}` comment names or “Xr/Yr” prose. Read **`documents/coordinate-model.md`** before placing anything.
+4. **`invaders.asm` source is correct:** labels, opcodes, `DB` bytes, and data match the game. **Comments in that listing may be wrong**, including `{ram.*}` names and “Xr/Yr” prose. Read the instructions and data. Use `../invaders/rom/invaders.rom` only to confirm the listing still matches the ROM. Read **`documents/coordinate-model.md`** before placing anything.
 
 **Ground truth for initial player bytes:** ROM mirror at **`1B1A`** after `CopyRAMMirror` → `201A=0x20`, `201B=0x30` (verify with `xxd` on `../invaders/rom/invaders.rom` offset `0x1B1A`).
 

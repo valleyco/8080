@@ -6,7 +6,7 @@ Fresh start on branch **`cursor/native-display-scene-6e4a`**. The earlier native
 
 | Item | Location |
 |------|-----------|
-| ROM reference | [`invaders.asm`](invaders.asm) |
+| ROM reference | [`invaders.asm`](invaders.asm) — opcodes and data are correct; comments may be wrong |
 | Sprite extraction | [`tools/extract_sprites.py`](tools/extract_sprites.py) |
 | Docs index | [`documents/README.md`](documents/README.md) |
 | Coordinate map | [`documents/coordinate-model.md`](documents/coordinate-model.md) |
@@ -21,14 +21,16 @@ Landscape VRAM scenes stay unrotated. The GTK window rotates only for display.
 
 Alien march runs at 1/60 s: one `DrawAlien` and one `CursorNextAlien` per frame, matching the ROM. A dead row is skipped in that same cursor step.
 
+The saucer waits until the rack drops, then `TimeToSaucer` counts `0x0600` frames. `GameObj4` draws `SpriteSaucer` with `DrawSimpSprite` and steps pixel H by 2 when `2080` is 2.
+
 ```bash
 make -C invaders-native render-test
 ./invaders-native/render-scene-test -o invaders-native/out
 ```
 
-Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`.
+Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`, `scene_saucer`.
 
-GTK window, alien march rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s:
+GTK window, alien march and saucer rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s. The first saucer appears after the rack drop and the `0x0600` timer:
 
 ```bash
 make -C invaders-native gtk

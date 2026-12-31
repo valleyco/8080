@@ -10,6 +10,7 @@
 #include "display.h"
 #include "font_rom.h"
 #include "rack.h"
+#include "saucer.h"
 #include "scene_attract.h"
 #include "scene_demo.h"
 #include "screen.h"
@@ -487,6 +488,179 @@ static void check_alien_march(void)
     pass("check_alien_march");
 }
 
+static int saucer_vram_matches(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
+{
+    int base = vram_index_pixel(pix_h, pix_l);
+    if (base < 0) {
+        return 0;
+    }
+    for (int row = 0; row < 24; row++) {
+        if (vram[base + row * VRAM_STRIDE] != spr_ufo_data[row]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int saucer_vram_clear(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
+{
+    int base = vram_index_pixel(pix_h, pix_l);
+    if (base < 0) {
+        return 0;
+    }
+    for (int row = 0; row < 24; row++) {
+        if (vram[base + row * VRAM_STRIDE] != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void frame_tick(Rack *rack, Saucer *saucer, uint8_t *vram)
+{
+    rack_tick(rack, vram);
+    saucer_tick(saucer, rack, vram);
+}
+
+static void check_saucer(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+    Saucer saucer;
+
+    playfield_background(vram);
+    rack_init(&rack);
+    saucer_init(&saucer);
+    /* Mirror 1B86: sprite 1D64 at pix L D0, pix H 29, 18 rows, delta 02, timer 0600. */
+    if (saucer.pix_l != 0xD0 || saucer.pix_h != 0x29 || saucer.rows != 0x18 ||
+        saucer.delta_h != 0x02 || saucer.timer != 0x0600 || saucer.on_screen ||
+        saucer.obj2_timer != 0x02) {
+        fail("check_saucer", "saucer_init does not match ROM mirror 1B80");
+        return;
+    }
+
+    for (int i = 0; i < 30; i++) {
+        frame_tick(&rack, &saucer, vram);
+    }
+    if (rack.ref_l != 0x78 || saucer.timer != 0x0600 || saucer.on_screen) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "before drop ref_l=%02X timer=%04X on=%u; TimeToSaucer waits while 2009>=78",
+                 rack.ref_l, saucer.timer, saucer.on_screen);
+        fail("check_saucer", buf);
+        return;
+    }
+
+    int dropped = 0;
+    for (int i = 0; i < 60 * 12; i++) {
+        frame_tick(&rack, &saucer, vram);
+        if (rack.ref_l != 0x78) {
+            dropped = 1;
+            break;
+        }
+    }
+    if (!dropped || saucer.on_screen) {
+        fail("check_saucer", "saucer appeared before the rack dropped");
+        return;
+    }
+    uint16_t timer_after_drop = saucer.timer;
+    frame_tick(&rack, &saucer, vram);
+    if (saucer.timer != (uint16_t)(timer_after_drop - 1)) {
+        char buf[80];
+        snprintf(buf, sizeof buf, "after drop timer %04X then %04X; TimeToSaucer DCX each frame",
+                 timer_after_drop, saucer.timer);
+        fail("check_saucer", buf);
+        return;
+    }
+
+    int appeared = 0;
+    for (int i = 0; i < 60 * 40; i++) {
+        frame_tick(&rack, &saucer, vram);
+        if (saucer.on_screen) {
+            appeared = 1;
+            break;
+        }
+    }
+    /* GameObj4 draws at 29. CompYToBeam may leave that H until the matching ISR adds delta 02. */
+    if (!appeared || (saucer.pix_h != 0x29 && saucer.pix_h != 0x2B) ||
+        saucer.pix_l != 0xD0 || saucer.delta_h != 0x02) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "spawn on=%u H=%02X L=%02X delta=%02X want on H 29 or 2B L D0 delta 02",
+                 saucer.on_screen, saucer.pix_h, saucer.pix_l, saucer.delta_h);
+        fail("check_saucer", buf);
+        return;
+    }
+    if (!saucer_vram_matches(vram, saucer.pix_h, saucer.pix_l)) {
+        fail("check_saucer", "DrawSimpSprite did not write SpriteSaucer at the spawn HL");
+        return;
+    }
+    if (saucer.pix_h == 0x29) {
+        int moved = 0;
+        for (int i = 0; i < 4; i++) {
+            frame_tick(&rack, &saucer, vram);
+            if (saucer.pix_h == 0x2B) {
+                moved = 1;
+                break;
+            }
+        }
+        if (!moved) {
+            fail("check_saucer", "saucer stayed at H 29; GameObj4 adds delta 02");
+            return;
+        }
+    }
+
+    /* GameObj4 runs only when 2080==2. 2032 is copied once per frame and hits 2 every third frame. */
+    uint8_t held = saucer.pix_h;
+    int gap = 0;
+    int stepped = 0;
+    for (int i = 0; i < 6; i++) {
+        frame_tick(&rack, &saucer, vram);
+        gap++;
+        if (saucer.pix_h != held) {
+            if (gap != 3 || saucer.pix_h != (uint8_t)(held + 2)) {
+                char buf[96];
+                snprintf(buf, sizeof buf, "H %02X -> %02X after %d frames; want +2 every 3 frames",
+                         held, saucer.pix_h, gap);
+                fail("check_saucer", buf);
+                return;
+            }
+            held = saucer.pix_h;
+            gap = 0;
+            stepped++;
+        }
+    }
+    if (stepped < 1) {
+        fail("check_saucer", "saucer H did not advance");
+        return;
+    }
+
+    int left = 0;
+    for (int i = 0; i < 60 * 10; i++) {
+        frame_tick(&rack, &saucer, vram);
+        if (!saucer.on_screen) {
+            left = 1;
+            break;
+        }
+    }
+    if (!left || saucer.pix_h != 0x29 || saucer.delta_h != 0x02 || saucer.start) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "exit on=%u H=%02X delta=%02X start=%u want reset H 29 delta 02",
+                 saucer.on_screen, saucer.pix_h, saucer.delta_h, saucer.start);
+        fail("check_saucer", buf);
+        return;
+    }
+    /* ClearSmallSprite uses the exit H. The flight path stays at pix L D0. */
+    for (uint8_t h = 0x28; h < 0xE1; h++) {
+        if (!saucer_vram_clear(vram, h, 0xD0)) {
+            char buf[64];
+            snprintf(buf, sizeof buf, "saucer bytes remain at pix H %02X", h);
+            fail("check_saucer", buf);
+            return;
+        }
+    }
+
+    pass("check_saucer");
+}
+
 static void check_demo_all(void)
 {
     if (sprite_catalog_count != 22 || FONT_GLYPH_COUNT != 64) {
@@ -642,6 +816,7 @@ int main(int argc, char **argv)
     check_font_glyphs();
     check_demo_all();
     check_alien_march();
+    check_saucer();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||
@@ -670,6 +845,29 @@ int main(int argc, char **argv)
         vram_write_rgb(vram, land);
         char path[512];
         snprintf(path, sizeof path, "%s/scene_march.ppm", out_dir);
+        if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
+            return 1;
+        }
+        printf("wrote %s (%dx%d landscape, no rotate)\n", path, SCREEN_WIDTH, SCREEN_HEIGHT);
+    }
+
+    /* Landscape saucer frame after GameObj4 first puts it on screen. PPM stays unrotated. */
+    {
+        uint8_t vram[VRAM_SIZE];
+        Rack rack;
+        Saucer saucer;
+        scene_attract_draw_base(vram);
+        rack_init(&rack);
+        saucer_init(&saucer);
+        for (int i = 0; i < 60 * 50; i++) {
+            frame_tick(&rack, &saucer, vram);
+            if (saucer.on_screen) {
+                break;
+            }
+        }
+        vram_write_rgb(vram, land);
+        char path[512];
+        snprintf(path, sizeof path, "%s/scene_saucer.ppm", out_dir);
         if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
             return 1;
         }

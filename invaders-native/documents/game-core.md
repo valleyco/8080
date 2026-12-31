@@ -9,10 +9,10 @@ This file is the **implementation map** for `game.c` and future simulation code.
 
 **Authority order**
 
-1. [`invaders.asm`](../invaders.asm) — labels `{code.*}`, `{ram.*}`, and inline comments.
+1. [`invaders.asm`](../invaders.asm) — labels, opcodes, `DB` bytes, and data. The source is correct. Inline comments and `{ram.*}` names may be wrong.
 2. **This document** — structured summary with asm citations.
-3. [`DESC.md`](../DESC.md) — checklist; if DESC disagrees with asm, fix DESC.
-4. **C code** — must cite a ROM label (comment) for each behavior; host-only tuning must say **GTK / portrait host**.
+3. [`DESC.md`](../DESC.md) — checklist; if DESC disagrees with asm opcodes or data, fix DESC.
+4. **C code** — must cite a ROM label for each behavior; host-only tuning must say **GTK / portrait host**.
 
 **Sprites and assets** are catalogued in [`graphics-catalog.md`](graphics-catalog.md); extraction is mechanical from asm. Missing logic is almost never “missing art” — it is missing **flow** or **coordinate mapping**.
 

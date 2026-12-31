@@ -1,0 +1,11 @@
+---
+description: invaders.asm opcodes and data are correct; comments may be wrong
+alwaysApply: true
+---
+
+# invaders.asm source
+
+- **`invaders-native/invaders.asm` source is correct.** Labels, opcodes, `DB` bytes, and data are the listing to read.
+- **Comments in that listing may be wrong**, including `{ram.*}` names and axis prose.
+- Read the instructions and data in `invaders.asm`. Use `invaders/rom/invaders.rom` only to confirm the listing still matches the ROM.
+- `invaders-native/invaders.verified.asm` has the same source and only comments that were checked.

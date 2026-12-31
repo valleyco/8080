@@ -16,7 +16,7 @@ Aliens after `GetAlienCoords` + store at `0x200B`:
 - `H` ← column ref `0x200A` (+ `0x10` per column)
 - `L` ← row ref `0x2009` (+ `0x10` per row)
 
-Asm comments sometimes call `0x2009` “X” and `0x200A` “y”; the **only** contract that matters is **`SHLD` → `HL = (H<<8)|L` → `DrawSprite`**.
+`invaders.asm` opcodes and data are correct. Comments in that listing may be wrong, including places that call `0x2009` “X” and `0x200A` “y”. The contract is **`SHLD` → `HL = (H<<8)|L` → `DrawSprite`**.
 
 ## Draw path (landscape only until compose)
 

@@ -4,6 +4,8 @@
 
 **Agent reboot:** read [`../prompt.md`](../prompt.md) first. `game-core.md` is for later phases only.
 
+**Listing authority:** [`../invaders.asm`](../invaders.asm) opcodes, labels, and data are correct. Comments in that file may be wrong. Read the instructions and `DB` bytes. [`../invaders.verified.asm`](../invaders.verified.asm) keeps the same source and only comments that were checked.
+
 | Document | When to read |
 |----------|----------------|
 | [`game-core.md`](game-core.md) | Simulation logic, ISR vs main loop, RAM map, asm labels for native `game_tick` |
