@@ -1,0 +1,26 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "player.h"
+#include "saucer.h"
+#include "screen.h"
+
+/* ROM mirror 1B20: timer 00 00, handler GameObj1, status 2025=00,
+ * sprite 1C90, pix L 28, pix H 30, 1 row, delta 04, fire bounce 00. */
+typedef struct {
+    uint8_t status;     /* 2025 */
+    uint8_t blow_timer; /* 2026 */
+    uint8_t pix_l;      /* 2029 */
+    uint8_t pix_h;      /* 202A */
+    uint8_t rows;       /* 202B */
+    uint8_t delta_l;    /* 202C */
+    uint8_t fire_bounce;/* 202D */
+    uint8_t shot_count; /* 208F low byte */
+    uint8_t exploding;  /* sprite 1C91 after status 3 draws ShotExploding */
+} Shot;
+
+void shot_init(Shot *shot);
+
+/* One 60 Hz visit: GameObj1, PlrFireOrDemo, then PlayerShotHit miss at L>=D8. */
+void shot_tick(Shot *shot, const Player *player, Saucer *saucer, uint8_t *vram, int fire);

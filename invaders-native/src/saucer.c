@@ -114,6 +114,20 @@ void saucer_init(Saucer *saucer)
     saucer->timer = 0x0600;
 }
 
+void saucer_arm_next(Saucer *saucer, uint8_t shot_count)
+{
+    if (saucer->on_screen) {
+        return;
+    }
+    if (shot_count & 1) {
+        saucer->pix_h = 0x29;
+        saucer->delta_h = 0x02;
+    } else {
+        saucer->pix_h = 0xE0;
+        saucer->delta_h = 0xFE;
+    }
+}
+
 void saucer_tick(Saucer *saucer, const Rack *rack, uint8_t *vram)
 {
     /* ScanLine96: beam flag 0, objects from 2020, then the object-2 timer visit. */

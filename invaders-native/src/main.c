@@ -12,6 +12,7 @@
 #include "saucer.h"
 #include "scene_attract.h"
 #include "screen.h"
+#include "shot.h"
 
 typedef struct {
     uint8_t *vram;
@@ -20,6 +21,7 @@ typedef struct {
     Rack *rack;
     Saucer *saucer;
     Player *player;
+    Shot *shot;
     PortDevice *keyboard;
     KeyEvent key_handler;
 } Anim;
@@ -36,11 +38,12 @@ static void on_key(void *user, int keyval, int pressed)
 static void anim_tick(void *user)
 {
     Anim *anim = user;
-    /* ReadInputs for player 1 is IN 01. Bit 6 is right, bit 5 is left. */
+    /* ReadInputs for player 1 is IN 01. Bit 6 is right, bit 5 is left, bit 4 is shot. */
     int port1 = anim->keyboard->read[1](anim->keyboard);
     rack_tick(anim->rack, anim->vram);
     saucer_tick(anim->saucer, anim->rack, anim->vram);
     player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
+    shot_tick(anim->shot, anim->player, anim->saucer, anim->vram, (port1 & 0x10) != 0);
     vram_write_rgb(anim->vram, anim->landscape);
     /* Display only: same rotate and color bands as invaders/src/display.c. */
     display_compose_frame(anim->landscape, anim->portrait);
@@ -64,6 +67,7 @@ int main(int argc, char **argv)
     Rack rack;
     Saucer saucer;
     Player player;
+    Shot shot;
     KeyEvent key_handler = NULL;
     PortDevice *keyboard = emu_keyboard_init(&key_handler);
 
@@ -71,6 +75,7 @@ int main(int argc, char **argv)
     rack_init(&rack);
     saucer_init(&saucer);
     player_init(&player);
+    shot_init(&shot);
     vram_write_rgb(vram, landscape);
 
     if (vram_lit_count(vram) <= 0) {
@@ -88,6 +93,7 @@ int main(int argc, char **argv)
         .rack = &rack,
         .saucer = &saucer,
         .player = &player,
+        .shot = &shot,
         .keyboard = keyboard,
         .key_handler = key_handler,
     };

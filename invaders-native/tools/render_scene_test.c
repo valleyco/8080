@@ -13,6 +13,7 @@
 #include "rack.h"
 #include "saucer.h"
 #include "scene_attract.h"
+#include "shot.h"
 #include "scene_demo.h"
 #include "screen.h"
 #include "sprites.h"
@@ -751,6 +752,164 @@ static void check_player_move(void)
     pass("check_player_move");
 }
 
+static int vram_bit(const uint8_t *vram, int x, int y)
+{
+    if (x < 0 || x >= SCREEN_WIDTH || y < 0 || y >= SCREEN_HEIGHT) {
+        return 0;
+    }
+    return (vram[y * VRAM_STRIDE + (x >> 3)] >> (x & 7)) & 1;
+}
+
+/* PlayerShotSpr 0x0F, shift = pix L & 7. Landscape x = pix L, y = pix H - 0x20. */
+static int shot_bolt_lit(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
+{
+    int y = (int)pix_h - 0x20;
+    int x = pix_l;
+    for (int bit = 0; bit < 4; bit++) {
+        if (!vram_bit(vram, x + bit, y)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void ready_player(Player *player, uint8_t *vram)
+{
+    player_init(player);
+    for (int i = 0; i < 128; i++) {
+        player_tick(player, vram, 0, 0);
+    }
+    player_tick(player, vram, 0, 0);
+}
+
+static void check_player_shot(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Player player;
+    Saucer saucer;
+    Shot shot;
+
+    scene_attract_draw_base(vram);
+    player_init(&player);
+    saucer_init(&saucer);
+    shot_init(&shot);
+    /* Mirror 1B20: status 00, pix L 28, pix H 30, 1 row, delta 04, bounce 00. */
+    if (shot.status != 0x00 || shot.pix_l != 0x28 || shot.pix_h != 0x30 ||
+        shot.rows != 0x01 || shot.delta_l != 0x04 || shot.fire_bounce != 0x00 ||
+        shot.blow_timer != 0x10) {
+        fail("check_player_shot", "shot_init does not match ROM mirror 1B20");
+        return;
+    }
+
+    /* PlrFireOrDemo returns while the 2010/2011 player timer is still running. */
+    shot_tick(&shot, &player, &saucer, vram, 1);
+    if (shot.status != 0x00) {
+        fail("check_player_shot", "fire started a shot before the player timer reached 0");
+        return;
+    }
+
+    ready_player(&player, vram);
+    shot_tick(&shot, &player, &saucer, vram, 1);
+    if (shot.status != 0x01 || shot.fire_bounce != 0x01) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "fire status=%02X bounce=%02X; PlrFireOrDemo sets 2025=1 and 202D=1",
+                 shot.status, shot.fire_bounce);
+        fail("check_player_shot", buf);
+        return;
+    }
+
+    /* Next GameObj1 visit: InitPlyShot INR status, 202A = 201B+8, DrawShiftedSprite. */
+    shot_tick(&shot, &player, &saucer, vram, 1);
+    if (shot.status != 0x02 || shot.pix_h != (uint8_t)(player.pix_h + 8) || shot.pix_l != 0x28) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "init status=%02X H=%02X L=%02X; InitPlyShot uses 201B+8 and keeps L 28",
+                 shot.status, shot.pix_h, shot.pix_l);
+        fail("check_player_shot", buf);
+        return;
+    }
+    if (!shot_bolt_lit(vram, shot.pix_h, shot.pix_l)) {
+        fail("check_player_shot", "DrawShiftedSprite did not write PlayerShotSpr 0x0F");
+        return;
+    }
+
+    /* Hold fire: 202D stays set, so a second shot does not start. */
+    uint8_t held_h = shot.pix_h;
+    shot_tick(&shot, &player, &saucer, vram, 1);
+    if (shot.status != 0x02 || shot.pix_l != 0x2C || shot.pix_h != held_h) {
+        char buf[112];
+        snprintf(buf, sizeof buf, "move status=%02X L=%02X H=%02X; MovePlyShot adds 202C=04 to 2029",
+                 shot.status, shot.pix_l, shot.pix_h);
+        fail("check_player_shot", buf);
+        return;
+    }
+    if (!shot_bolt_lit(vram, shot.pix_h, shot.pix_l)) {
+        fail("check_player_shot", "moved shot is missing PlayerShotSpr at the new L");
+        return;
+    }
+    if (shot_bolt_lit(vram, held_h, 0x28)) {
+        fail("check_player_shot", "EraseShifted left PlayerShotSpr at the previous L");
+        return;
+    }
+
+    /* PlayerShotHit: status 02 and 2029 >= D8 sets miss status 03. Keep fire held. */
+    int missed = 0;
+    for (int i = 0; i < 80; i++) {
+        uint8_t before = shot.pix_l;
+        shot_tick(&shot, &player, &saucer, vram, 1);
+        if (shot.status == 0x02 && shot.pix_l != (uint8_t)(before + 4)) {
+            char buf[80];
+            snprintf(buf, sizeof buf, "L %02X -> %02X; MovePlyShot adds 04", before, shot.pix_l);
+            fail("check_player_shot", buf);
+            return;
+        }
+        if (shot.status == 0x03) {
+            missed = 1;
+            break;
+        }
+    }
+    if (!missed || shot.pix_l < 0xD8) {
+        char buf[80];
+        snprintf(buf, sizeof buf, "status=%02X L=%02X; miss when 2029 >= D8", shot.status, shot.pix_l);
+        fail("check_player_shot", buf);
+        return;
+    }
+
+    int reset = 0;
+    for (int i = 0; i < 24; i++) {
+        shot_tick(&shot, &player, &saucer, vram, 1);
+        if (shot.status == 0x00) {
+            reset = 1;
+            break;
+        }
+    }
+    if (!reset || shot.pix_l != 0x28 || shot.shot_count != 0x01) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "reset status=%02X L=%02X count=%02X; EndOfBlowup restores mirror 1B25",
+                 shot.status, shot.pix_l, shot.shot_count);
+        fail("check_player_shot", buf);
+        return;
+    }
+    /* Bounce is still set until the fire key is released. */
+    shot_tick(&shot, &player, &saucer, vram, 1);
+    if (shot.status != 0x00) {
+        fail("check_player_shot", "held fire restarted a shot before 202D cleared");
+        return;
+    }
+    shot_tick(&shot, &player, &saucer, vram, 0);
+    shot_tick(&shot, &player, &saucer, vram, 1);
+    if (shot.status != 0x01) {
+        fail("check_player_shot", "release then press must set 2025=1 again");
+        return;
+    }
+    /* Odd 208F leaves the next saucer start at H 29 delta +2 while 2084 is 0. */
+    if (saucer.pix_h != 0x29 || saucer.delta_h != 0x02) {
+        fail("check_player_shot", "odd shot count must keep saucer start H 29 delta 02");
+        return;
+    }
+
+    pass("check_player_shot");
+}
+
 static void check_demo_all(void)
 {
     if (sprite_catalog_count != 22 || FONT_GLYPH_COUNT != 64) {
@@ -908,6 +1067,7 @@ int main(int argc, char **argv)
     check_alien_march();
     check_saucer();
     check_player_move();
+    check_player_shot();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||
@@ -959,6 +1119,29 @@ int main(int argc, char **argv)
         vram_write_rgb(vram, land);
         char path[512];
         snprintf(path, sizeof path, "%s/scene_saucer.ppm", out_dir);
+        if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
+            return 1;
+        }
+        printf("wrote %s (%dx%d landscape, no rotate)\n", path, SCREEN_WIDTH, SCREEN_HEIGHT);
+    }
+
+    /* Landscape player shot after InitPlyShot and a few MovePlyShot steps. PPM stays unrotated. */
+    {
+        uint8_t vram[VRAM_SIZE];
+        Player player;
+        Saucer saucer;
+        Shot shot;
+        scene_attract_draw_base(vram);
+        saucer_init(&saucer);
+        shot_init(&shot);
+        ready_player(&player, vram);
+        shot_tick(&shot, &player, &saucer, vram, 1);
+        for (int i = 0; i < 8; i++) {
+            shot_tick(&shot, &player, &saucer, vram, 1);
+        }
+        vram_write_rgb(vram, land);
+        char path[512];
+        snprintf(path, sizeof path, "%s/scene_shot.ppm", out_dir);
         if (write_ppm(path, land, SCREEN_WIDTH, SCREEN_HEIGHT) != 0) {
             return 1;
         }

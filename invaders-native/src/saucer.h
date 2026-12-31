@@ -24,3 +24,6 @@ void saucer_init(Saucer *saucer);
 
 /* One video frame: ScanLine96 GameObj4, ScanLine224 copy 2032→2080, GameObj4, TimeToSaucer. */
 void saucer_tick(Saucer *saucer, const Rack *rack, uint8_t *vram);
+
+/* EndOfBlowup: if 2084 is 0, odd 208F starts H 29 delta +2, even starts H E0 delta -2. */
+void saucer_arm_next(Saucer *saucer, uint8_t shot_count);

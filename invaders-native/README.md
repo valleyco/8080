@@ -25,14 +25,16 @@ The saucer waits until the rack drops, then `TimeToSaucer` counts `0x0600` frame
 
 The player object waits until the `2010`/`2011` timer reaches 0, then `GameObj0` moves `201B` by 1 and redraws `PlayerSprite`. Left is Left or Z. Right is Right or C.
 
+The player shot waits for that same timer. X or space sets `2025` to 1. `InitPlyShot` places the bolt at `202A = 201B+8` and `2029 = 28`. `MovePlyShot` adds 4 to `2029` each frame. A miss at `2029 >= D8` starts the blow-up, then the shot slot resets. Hits on aliens, shields, and the saucer are still off.
+
 ```bash
 make -C invaders-native render-test
 ./invaders-native/render-scene-test -o invaders-native/out
 ```
 
-Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`, `scene_saucer`.
+Writes 256×224 PPMs under the gitignored `invaders-native/out/` folder: `scene_one_alien`, `scene_player`, `scene_rack`, `scene_shields`, `scene_status`, `scene_attract`, `scene_march`, `scene_saucer`, `scene_shot`.
 
-GTK window, alien march, saucer, and player ship rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s. The first saucer appears after the rack drop and the `0x0600` timer. The ship moves after the player-object timer:
+GTK window, alien march, saucer, player ship, and player shot rotated for display only, with the simulator color bands, at 2×. One rack step lands every 1/60 s. The first saucer appears after the rack drop and the `0x0600` timer. The ship moves after the player-object timer. X or space fires after that same timer:
 
 ```bash
 make -C invaders-native gtk
