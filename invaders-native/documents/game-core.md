@@ -264,7 +264,7 @@ Rough decision tree (see asm for exact thresholds):
 
 **Rack horizontal wrap**: **`RackBump`** only probes bunker columns; eroded edges let **`ref_h`** march until **`uint8_t`** overflow wraps **`ref_h + 0xA0`**. Native also turns at **`RACK_REF_H_RIGHT_MAX`/`LEFT_MIN`**. Harness: **`check_rack_pix_h_bound`**.
 
-**Invasion (`L_1971` / `206D`)**: **`cursor_next_alien`** sets **`invaded`** and clears **`2068`** when alien **`pix_l < 0x28`**. **`game_tick`** runs **`L_16E6`** death (**`player_hit_by_alien_shot`**, no respawn), then **`L_16C9`** banner at **`0x2D18`**, hold, **`ClearPlayField`**, **`20EF=0`**. Harness: **`check_invasion_game_over`**.
+**Round end / `L_16C9`**: After **`RemoveShip`** leaves **`21FF`** at 0 or **`invaded`**, **`game_tick`** clears **`2068`**, prints GAME OVER at **`0x2D18`**, hold, **`ClearPlayField`**, **`20EF=0`**. Invasion also runs **`L_16E6`** death (**`invasion_death`**, no respawn). Harness: **`check_lives_game_over`**, **`check_invasion_game_over`**.
 
 Still open: `RememberShields` / `0x2142` buffers, full two-player **`L_1671`** interstitial, score print on game over.
 
@@ -285,7 +285,7 @@ Still open: `RememberShields` / `0x2142` buffers, full two-player **`L_1671`** i
 | `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`, saucer band + **`SaucerScrTab`** + explode (`L_1579` / `CE`) |
 | Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
 | Invasion `CPI 0x28` | **Partial** | `rack` flag + `game_tick` death / `L_16C9` banner / attract; no `L_16E6` spin |
-| Game states / attract / score | **Partial** | `game.c` play vs attract; GTK pauses play objects on game over |
+| Game states / attract / score | **Partial** | `game.c` lives=0 or invasion → L_16C9; GTK pauses play during hold |
 | Alien shots / UFO | **Partial** | Alien shots fire/move; player death + respawn; bunker erosion on **`DrawSprCollision`** |
 | `game_tick` order | **Partial** | Should mirror `L_081F` bundle vs ISR draw order |
 

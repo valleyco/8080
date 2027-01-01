@@ -24,5 +24,5 @@ void game_init(Game *game);
 
 int game_play_active(const Game *game);
 
-/* Invasion 206D / L_1971 → L_16E6 → L_16C9 slice: kill player, GAME OVER text, then attract. */
+/* Round end: invasion (206D) or RemoveShip with lives=0 → L_16C9 banner, then attract (20EF=0). */
 void game_tick(Game *game, Player *player, Rack *rack, Shot *shot, uint8_t *vram);

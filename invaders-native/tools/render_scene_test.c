@@ -1696,6 +1696,52 @@ static void check_invasion_game_over(void)
     pass("check_invasion_game_over");
 }
 
+static void check_lives_game_over(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+    Player player;
+    Shot shot;
+    Game game;
+
+    memset(vram, 0, sizeof vram);
+    rack_init(&rack);
+    player_init(&player);
+    shot_init(&shot);
+    game_init(&game);
+    scene_attract_draw_base(vram);
+    scene_attract_draw_player(vram);
+
+    player.lives = 1;
+    player_hit_by_alien_shot(&player, vram);
+    while (player.die_timer > 0) {
+        player_tick(&player, vram, 0, 0);
+    }
+    if (player.lives != 0 || player.alive == PLAYER_ALIVE_OK) {
+        fail("check_lives_game_over", "RemoveShip should consume last ship before L_16C9");
+        return;
+    }
+
+    game_tick(&game, &player, &rack, &shot, vram);
+    if (!game.over_active || !game_over_banner_lit(vram)) {
+        fail("check_lives_game_over", "expected L_16C9 after last ship");
+        return;
+    }
+    if (rack.player_ok != 0) {
+        fail("check_lives_game_over", "2068 should clear when round ends");
+        return;
+    }
+
+    game.over_timer = 1;
+    game_tick(&game, &player, &rack, &shot, vram);
+    if (game.mode != GAME_MODE_ATTRACT) {
+        fail("check_lives_game_over", "20EF should return to attract after hold");
+        return;
+    }
+
+    pass("check_lives_game_over");
+}
+
 static void check_demo_all(void)
 {
     if (sprite_catalog_count != 22 || FONT_GLYPH_COUNT != 64) {
@@ -1865,6 +1911,7 @@ int main(int argc, char **argv)
     check_lives_hold_indicators();
     check_player_death_respawn();
     check_invasion_game_over();
+    check_lives_game_over();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||

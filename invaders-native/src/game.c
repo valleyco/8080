@@ -18,8 +18,10 @@ int game_play_active(const Game *game)
     return game->mode == GAME_MODE_PLAY && !game->over_active;
 }
 
-static void game_begin_over(Game *game, Player *player, uint8_t *vram)
+static void game_begin_over(Game *game, Player *player, Rack *rack, uint8_t *vram)
 {
+    (void)game;
+    rack->player_ok = 0;
     game->over_active = 1;
     game->over_timer = GAME_OVER_HOLD_FRAMES;
     player->lives = 0;
@@ -38,6 +40,21 @@ static void game_finish_to_attract(Game *game, Player *player, Rack *rack, uint8
     player->invasion_death = 0;
 }
 
+static int player_death_sequence_done(const Player *player)
+{
+    return player->alive != PLAYER_ALIVE_OK && player->die_timer == 0;
+}
+
+static void game_try_round_over(Game *game, Player *player, Rack *rack, uint8_t *vram)
+{
+    if (game->over_active || !player_death_sequence_done(player)) {
+        return;
+    }
+    if (rack->invaded || player->lives == 0) {
+        game_begin_over(game, player, rack, vram);
+    }
+}
+
 void game_tick(Game *game, Player *player, Rack *rack, Shot *shot, uint8_t *vram)
 {
     if (game->over_active) {
@@ -50,11 +67,7 @@ void game_tick(Game *game, Player *player, Rack *rack, Shot *shot, uint8_t *vram
         return;
     }
 
-    if (!rack->invaded) {
-        return;
-    }
-
-    if (!game->invasion_applied) {
+    if (rack->invaded && !game->invasion_applied) {
         game->invasion_applied = 1;
         rack->player_ok = 0;
         if (player->alive == PLAYER_ALIVE_OK) {
@@ -64,9 +77,5 @@ void game_tick(Game *game, Player *player, Rack *rack, Shot *shot, uint8_t *vram
         }
     }
 
-    if (player->alive == PLAYER_ALIVE_OK || player->die_timer > 0) {
-        return;
-    }
-
-    game_begin_over(game, player, vram);
+    game_try_round_over(game, player, rack, vram);
 }
