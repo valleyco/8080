@@ -548,6 +548,34 @@ static void check_rack_bump_one_alien(void)
     pass("check_rack_bump_one_alien");
 }
 
+static void check_rack_pix_h_bound(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+
+    vram_clear(vram);
+    rack_init(&rack);
+    rack.direction = 0;
+    rack.ref_h = 0x60;
+    rack_bump(&rack, vram);
+    if (rack.direction != 1 || rack.delta_h != 0xFE || rack.delta_l != RACK_DOWN_DELTA) {
+        fail("check_rack_pix_h_bound", "right march must turn when ref_h > 5F even if bunkers are gone");
+        return;
+    }
+
+    vram_clear(vram);
+    rack_init(&rack);
+    rack.direction = 1;
+    rack.ref_h = 0x17;
+    rack_bump(&rack, vram);
+    if (rack.direction != 0 || rack.delta_h != 0x02 || rack.delta_l != RACK_DOWN_DELTA) {
+        fail("check_rack_pix_h_bound", "left march must turn when ref_h < 18 even if bunkers are gone");
+        return;
+    }
+
+    pass("check_rack_pix_h_bound");
+}
+
 static int saucer_vram_matches(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
 {
     int base = vram_index_pixel(pix_h, pix_l);
@@ -576,9 +604,10 @@ static int saucer_vram_clear(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
     return 1;
 }
 
-static void frame_tick(Rack *rack, Saucer *saucer, uint8_t *vram)
+static void frame_tick(Rack *rack, Saucer *saucer, AlienShots *shots, Player *player, uint8_t *vram)
 {
     rack_sim_frame(rack, vram);
+    alien_shots_tick(shots, saucer, rack, player, vram);
     saucer_tick(saucer, rack, vram);
 }
 
@@ -587,10 +616,14 @@ static void check_saucer(void)
     uint8_t vram[VRAM_SIZE];
     Rack rack;
     Saucer saucer;
+    AlienShots shots;
+    Player player;
 
     playfield_background(vram);
     rack_init(&rack);
     saucer_init(&saucer);
+    alien_shots_init(&shots);
+    player_init(&player);
     /* Mirror 1B86: sprite 1D64 at pix L D0, pix H 29, 18 rows, delta 02, timer 0600. */
     if (saucer.pix_l != 0xD0 || saucer.pix_h != 0x29 || saucer.rows != 0x18 ||
         saucer.delta_h != 0x02 || saucer.timer != 0x0600 || saucer.on_screen ||
@@ -600,7 +633,7 @@ static void check_saucer(void)
     }
 
     for (int i = 0; i < 30; i++) {
-        frame_tick(&rack, &saucer, vram);
+        frame_tick(&rack, &saucer, &shots, &player, vram);
     }
     if (rack.ref_l != 0x78 || saucer.timer != 0x0600 || saucer.on_screen) {
         char buf[96];
@@ -612,7 +645,7 @@ static void check_saucer(void)
 
     int dropped = 0;
     for (int i = 0; i < 60 * 12; i++) {
-        frame_tick(&rack, &saucer, vram);
+        frame_tick(&rack, &saucer, &shots, &player, vram);
         if (rack.ref_l != 0x78) {
             dropped = 1;
             break;
@@ -623,7 +656,7 @@ static void check_saucer(void)
         return;
     }
     uint16_t timer_after_drop = saucer.timer;
-    frame_tick(&rack, &saucer, vram);
+    frame_tick(&rack, &saucer, &shots, &player, vram);
     if (saucer.timer != (uint16_t)(timer_after_drop - 1)) {
         char buf[80];
         snprintf(buf, sizeof buf, "after drop timer %04X then %04X; TimeToSaucer DCX each frame",
@@ -634,7 +667,7 @@ static void check_saucer(void)
 
     int appeared = 0;
     for (int i = 0; i < 60 * 40; i++) {
-        frame_tick(&rack, &saucer, vram);
+        frame_tick(&rack, &saucer, &shots, &player, vram);
         if (saucer.on_screen) {
             appeared = 1;
             break;
@@ -656,7 +689,7 @@ static void check_saucer(void)
     if (saucer.pix_h == 0x29) {
         int moved = 0;
         for (int i = 0; i < 4; i++) {
-            frame_tick(&rack, &saucer, vram);
+            frame_tick(&rack, &saucer, &shots, &player, vram);
             if (saucer.pix_h == 0x2B) {
                 moved = 1;
                 break;
@@ -673,7 +706,7 @@ static void check_saucer(void)
     int gap = 0;
     int stepped = 0;
     for (int i = 0; i < 6; i++) {
-        frame_tick(&rack, &saucer, vram);
+        frame_tick(&rack, &saucer, &shots, &player, vram);
         gap++;
         if (saucer.pix_h != held) {
             if (gap != 3 || saucer.pix_h != (uint8_t)(held + 2)) {
@@ -695,7 +728,7 @@ static void check_saucer(void)
 
     int left = 0;
     for (int i = 0; i < 60 * 10; i++) {
-        frame_tick(&rack, &saucer, vram);
+        frame_tick(&rack, &saucer, &shots, &player, vram);
         if (!saucer.on_screen) {
             left = 1;
             break;
@@ -1819,6 +1852,7 @@ int main(int argc, char **argv)
     check_demo_all();
     check_alien_march();
     check_rack_bump_one_alien();
+    check_rack_pix_h_bound();
     check_saucer();
     check_player_move();
     check_player_shot();
@@ -1870,11 +1904,15 @@ int main(int argc, char **argv)
         uint8_t vram[VRAM_SIZE];
         Rack rack;
         Saucer saucer;
+        AlienShots shots;
+        Player player;
         scene_attract_draw_base(vram);
         rack_init(&rack);
         saucer_init(&saucer);
+        alien_shots_init(&shots);
+        player_init(&player);
         for (int i = 0; i < 60 * 50; i++) {
-            frame_tick(&rack, &saucer, vram);
+            frame_tick(&rack, &saucer, &shots, &player, vram);
             if (saucer.on_screen) {
                 break;
             }

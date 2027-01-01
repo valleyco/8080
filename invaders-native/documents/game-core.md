@@ -260,6 +260,10 @@ Rough decision tree (see asm for exact thresholds):
 
 **Alien shot bunkers**: **`HandleAlienShot`** **`DrawSprCollision`** uses the same CopyShields VRAM notch as the player shot (`vram_collision_merge` / `scene_shield_vram_contains`); overlap with **`2061`** and **`pix_l`** bands still ends the bolt via **`alien_shot_end_on_hit`**. Harness: **`check_alien_shot_hits_shield`**.
 
+**Saucer / UFO**: ROM **`GameObj4`** and **`TimeToSaucer`** share **`2032`/`2080`** with alien shots — native drives flight only from **`alien_shots_tick`**; **`saucer_tick`** is explode-only. **`CompYToBeam`** still splits motion across the two ISRs (mid-screen feels faster when **`pix_h` & 0x80** flips). Harness: **`check_saucer`**.
+
+**Rack horizontal wrap**: **`RackBump`** only probes bunker columns; eroded edges let **`ref_h`** march until **`uint8_t`** overflow wraps **`ref_h + 0xA0`**. Native also turns at **`RACK_REF_H_RIGHT_MAX`/`LEFT_MIN`**. Harness: **`check_rack_pix_h_bound`**.
+
 **Invasion (`L_1971` / `206D`)**: **`cursor_next_alien`** sets **`invaded`** and clears **`2068`** when alien **`pix_l < 0x28`**. **`game_tick`** runs **`L_16E6`** death (**`player_hit_by_alien_shot`**, no respawn), then **`L_16C9`** banner at **`0x2D18`**, hold, **`ClearPlayField`**, **`20EF=0`**. Harness: **`check_invasion_game_over`**.
 
 Still open: `RememberShields` / `0x2142` buffers, full two-player **`L_1671`** interstitial, score print on game over.

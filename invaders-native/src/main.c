@@ -51,8 +51,8 @@ static void anim_tick(void *user)
         shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
                   anim->score);
         rack_tick(anim->rack, anim->vram);
-        saucer_tick(anim->saucer, anim->rack, anim->vram);
         alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
+        saucer_tick(anim->saucer, anim->rack, anim->vram);
     }
     game_tick(anim->game, anim->player, anim->rack, anim->shot, anim->vram);
     vram_write_rgb(anim->vram, anim->landscape);

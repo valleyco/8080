@@ -8,6 +8,9 @@
 #define RACK_INDEX_WRAP 0x37 /* CursorNextAlien CPI 0x37 */
 #define RACK_DOWN_DELTA 0xF8 /* ROM mirror 1B0E, added to 2009 on a bump */
 #define RACK_INVASION_L 0x28 /* CursorNextAlien CPI 0x28 / JC */
+/* GetAlienCoords: rightmost pix H is ref_h + 0xA0; uint8 wrap past 0x5F teleports the rack. */
+#define RACK_REF_H_RIGHT_MAX 0x5F
+#define RACK_REF_H_LEFT_MIN 0x18
 
 typedef struct {
     uint8_t alive[55];

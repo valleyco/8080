@@ -62,16 +62,6 @@ static void erase_saucer(const Saucer *saucer, uint8_t *vram)
     }
 }
 
-/* GameObj2: LDA 1B32 / STA 2032 reloads the byte timer to 2. */
-static void visit_obj2(Saucer *saucer)
-{
-    if (saucer->obj2_timer) {
-        saucer->obj2_timer--;
-    } else {
-        saucer->obj2_timer = 0x02;
-    }
-}
-
 /* CompYToBeam: run when (208A & 80) equals the ISR beam flag. */
 static int beam_matches(const Saucer *saucer, uint8_t beam)
 {
@@ -131,6 +121,7 @@ static void game_obj4(Saucer *saucer, const Rack *rack, uint8_t *vram, uint8_t b
     if (saucer->hit) {
         return;
     }
+    erase_saucer(saucer, vram);
     saucer->pix_h = (uint8_t)(saucer->pix_h + saucer->delta_h);
     draw_saucer(saucer, vram);
     if (saucer->pix_h < 0x28 || saucer->pix_h >= 0xE1) {
@@ -194,22 +185,9 @@ void saucer_time(Saucer *saucer, const Rack *rack)
 
 void saucer_tick(Saucer *saucer, const Rack *rack, uint8_t *vram)
 {
+    /* GameObj4 and TimeToSaucer run from alien_shots_tick (shared 2032 / 2080). */
+    (void)rack;
     if (saucer->hit && saucer->on_screen) {
         saucer_hit_explode_tick(saucer, vram);
-        visit_obj2(saucer);
-        saucer->shot_sync = saucer->obj2_timer;
-        visit_obj2(saucer);
-        time_to_saucer(saucer, rack);
-        return;
     }
-
-    /* ScanLine96: beam flag 0, objects from 2020, then the object-2 timer visit. */
-    game_obj4(saucer, rack, vram, 0x00);
-    visit_obj2(saucer);
-
-    /* ScanLine224: copy 2032 to 2080, then GameObj4 and TimeToSaucer. */
-    saucer->shot_sync = saucer->obj2_timer;
-    game_obj4(saucer, rack, vram, 0x80);
-    visit_obj2(saucer);
-    time_to_saucer(saucer, rack);
 }

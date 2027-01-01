@@ -24,7 +24,7 @@ typedef struct {
 
 void saucer_init(Saucer *saucer);
 
-/* One video frame: ScanLine96 GameObj4, ScanLine224 copy 2032→2080, GameObj4, TimeToSaucer. */
+/* UFO explode after hit (2085); flight is driven by alien_shots_tick → saucer_game_obj4. */
 void saucer_tick(Saucer *saucer, const Rack *rack, uint8_t *vram);
 
 /* EndOfBlowup: if 2084 is 0, odd 208F starts H 29 delta +2, even starts H E0 delta -2. */

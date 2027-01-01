@@ -186,13 +186,13 @@ static int edge_hit(const uint8_t *vram, uint16_t screen_hl)
 void rack_bump(Rack *rack, const uint8_t *vram)
 {
     if (rack->direction == 0) {
-        if (!edge_hit(vram, 0x3EA4)) {
+        if (!edge_hit(vram, 0x3EA4) && rack->ref_h <= RACK_REF_H_RIGHT_MAX) {
             return;
         }
         rack->delta_h = 0xFE;
         rack->direction = 1;
     } else {
-        if (!edge_hit(vram, 0x2524)) {
+        if (!edge_hit(vram, 0x2524) && rack->ref_h >= RACK_REF_H_LEFT_MIN) {
             return;
         }
         rack->delta_h = (rack->live_count == 1) ? 0x03 : 0x02;
