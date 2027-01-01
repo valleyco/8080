@@ -285,7 +285,7 @@ Still open: `RememberShields` / `0x2142` buffers, full two-player **`L_1671`** i
 | `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`, saucer band + **`SaucerScrTab`** + explode (`L_1579` / `CE`) |
 | Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
 | Invasion `CPI 0x28` | **Partial** | `rack` flag + `game_tick` death / `L_16C9` banner / attract; no `L_16E6` spin |
-| Game states / attract / score | **Partial** | `game.c` lives=0 or invasion → L_16C9; GTK pauses play during hold |
+| Game states / attract / score | **Partial** | Boot in attract (`game_init`); **I** / port1 bit0 coin → `20EB` BCD + `DrawNumCredits`; **1** / **2** start → `NewGame` (`game_start_new_game`, consumes credit, `20CE` for 2P); `WaitForStart` text when credits > 0; game over hold → attract + wait-start (no splash/demo ISR yet); score RAM not fully wired |
 | Alien shots / UFO | **Partial** | Alien shots fire/move; player death + respawn; bunker erosion on **`DrawSprCollision`** |
 | `game_tick` order | **Partial** | Should mirror `L_081F` bundle vs ISR draw order |
 
