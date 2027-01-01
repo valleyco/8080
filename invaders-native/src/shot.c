@@ -256,6 +256,7 @@ static void player_shot_hit(Shot *shot, Rack *rack, Saucer *saucer, uint8_t *vra
         return;
     }
 
+    /* L_1579: needs 2002; 2029 >= CE → 2085=1, L_1545 status 04 (not L_1530 blow-up). */
     if (yr >= 0xCE) {
         saucer->hit = 1;
         erase_shot(shot, vram);

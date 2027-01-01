@@ -237,10 +237,11 @@ Entry: `plyrShotStatus` must be **`0x02`** (normal movement) (`PlayerShotHit`).
 
 Rough decision tree (see asm for exact thresholds):
 
-1. **`obj1CoorYr`** vs top of playfield (`0xD8`, `0xCE`) → miss / saucer band.
-2. Compare shot to rack vertical extent using **`refAlienYr`** (`0x2009`) and **`0x90`** shield bug path (`CodeBug1`).
-3. **`FindRow` / `FindColumn`** → alien index; if alive → kill, score, explosion timer **`0x2003`**; else alien missile or shield (`L_1530` miss explosion status **`0x03`**).
-4. Saucer hit band (`L_1579` region).
+1. **`obj1CoorYr` ≥ `0xD8`** → `L_1530` miss (status **`0x03`**). Requires status **`0x02`**; status **`0x05`** returns immediately.
+2. **`0x2002` unset** → out (wait for **`MovePlyShot`** / **`DrawSprCollision`** overlap).
+3. **`obj1CoorYr` ≥ `0xCE`** → **`L_1579`**: **`0x2085` ← 1**, then **`L_1545`** (status **`0x04`**, clear **`0x2002`**). No rack lookup; **`SaucerScrTab`** scoring is separate.
+4. Else compare shot to rack using **`refAlienYr`** (`0x2009`) and **`0x90`** shield bug path (`CodeBug1`).
+5. **`FindRow` / `FindColumn`** → alien kill (status **`0x05`**, explosion timer **`0x2003`**) or **`L_1530`**.
 
 **Native combat (C cites asm labels; asm comments describe ROM only):**
 
@@ -249,9 +250,10 @@ Rough decision tree (see asm for exact thresholds):
 | `MovePlyShot` + `DrawSprCollision` | `shot.c` `draw_shot_collision` — overlap → `2002`; bunker VRAM notches via `scene_shield_vram_contains` | `check_player_shot_hits_shield` |
 | `PlayerShotHit` / `L_1530` | `player_shot_hit` / `shot_hit_other` (status `03`) | same |
 | `PlayerShotHit` alien kill | `rack_kill_alien`, status `05` | `check_player_shot_hits_alien` |
+| `PlayerShotHit` / `L_1579` | `player_shot_hit` saucer band (`pix_l` ≥ `CE`), `saucer->hit`, status `04` | `check_player_shot_hits_saucer` |
 | `HandleAlienShot` (player band) | `alien_shot.c` → `player_hit_by_alien_shot`, `DrawPlayerDie`, `RemoveShip` | `check_alien_shot_kills_player`, `check_player_death_respawn` |
 
-Still open: saucer band, alien-shot bunker erosion, `RememberShields` / `0x2142` buffers, on-screen ship indicators (`DrawNumShips`), game-over attract (`L_16C9`).
+Still open: saucer hit **`SaucerScrTab`** scoring and UFO explode animation, alien-shot bunker erosion, `RememberShields` / `0x2142` buffers, on-screen ship indicators (`DrawNumShips`), game-over attract (`L_16C9`).
 
 ---
 
@@ -267,7 +269,7 @@ Still open: saucer band, alien-shot bunker erosion, `RememberShields` / `0x2142`
 | Fleet sound delay table | **Wrong place** | Removed from cursor; **not** implemented as `TimeFleetSound` stub yet |
 | `RackBump` | **Missing** | Edge probe / `refAlienDX`/`DY` not in C |
 | `RunGameObjs` timers | **Missing** | Player moves every tick while held (ROM object timers) |
-| `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`; saucer band (`CE`) not done |
+| `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`, saucer band (`L_1579` / `CE`); no `SaucerScrTab` score on hit |
 | Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
 | Invasion `CPI 0x28` | **Missing** | `CursorNextAlien` game-over path |
 | Game states / attract / score | **Missing** | |

@@ -1057,6 +1057,72 @@ static void check_player_shot_hits_shield(void)
     pass("check_player_shot_hits_shield");
 }
 
+static void check_player_shot_hits_saucer(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+    Player player;
+    Saucer saucer;
+    Shot shot;
+
+    vram_clear(vram);
+    scene_attract_draw_base(vram);
+    rack_init(&rack);
+    player_init(&player);
+    saucer_init(&saucer);
+    shot_init(&shot);
+    ready_player(&player, vram);
+
+    /* UFO on screen at mirror defaults; rack gate simulates MovePlyShot overlap (2002). */
+    saucer.on_screen = 1;
+    saucer.start = 1;
+    saucer.pix_h = 0x2B;
+    saucer.pix_l = 0xD0;
+    if (!saucer_vram_matches(vram, saucer.pix_h, saucer.pix_l)) {
+        /* Draw like GameObj4 without a long march countdown. */
+        int idx = vram_index_pixel(saucer.pix_h, saucer.pix_l);
+        if (idx >= 0) {
+            for (int row = 0; row < saucer.rows; row++) {
+                vram[idx + row * VRAM_STRIDE] = spr_ufo_data[row];
+            }
+        }
+    }
+
+    shot.status = 0x02;
+    shot.pix_l = 0xCC;
+    shot.pix_h = 0x38;
+    rack.alien_exploding = 1;
+    if (!shot_bolt_lit(vram, shot.pix_h, shot.pix_l)) {
+        int base = vram_index_pixel(shot.pix_h, shot.pix_l);
+        if (base >= 0) {
+            vram[base] = 0x0F;
+        }
+    }
+
+    /* MovePlyShot adds 4 → L>=CE; PlayerShotHit → L_1579 */
+    shot_tick(&shot, &player, &saucer, &rack, vram, 0);
+    if (shot.status != 0x04) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "status=%02X L=%02X; want 04 after saucer band", shot.status, shot.pix_l);
+        fail("check_player_shot_hits_saucer", buf);
+        return;
+    }
+    if (!saucer.hit) {
+        fail("check_player_shot_hits_saucer", "2085 saucer hit flag not set");
+        return;
+    }
+    if (rack.alien_exploding) {
+        fail("check_player_shot_hits_saucer", "2002 gate should clear after L_154A");
+        return;
+    }
+    if (shot_bolt_lit(vram, shot.pix_h, shot.pix_l)) {
+        fail("check_player_shot_hits_saucer", "player shot should be erased in saucer band");
+        return;
+    }
+
+    pass("check_player_shot_hits_saucer");
+}
+
 static void check_alien_shot(void)
 {
     uint8_t vram[VRAM_SIZE];
@@ -1445,6 +1511,7 @@ int main(int argc, char **argv)
     check_player_shot();
     check_player_shot_hits_alien();
     check_player_shot_hits_shield();
+    check_player_shot_hits_saucer();
     check_alien_shot();
     check_alien_shot_kills_player();
     check_player_death_respawn();

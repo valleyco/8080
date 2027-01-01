@@ -1563,7 +1563,7 @@ FindColumn:
 	SBI	0x10
 	MOV	H,A
 	RET
-L_1579:
+L_1579:	; 2029 was already >= CE with 2002 set: STA 2085=01, then L_1545 (2025=04, clear 2002)
 	MVI	A,0x01
 	STA	0x2085
 	JMP	L_1545

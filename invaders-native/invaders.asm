@@ -1788,10 +1788,10 @@ FindColumn:
 	SBI	0x10					; Subtract off extra 16
 	MOV	H,A						; To H
 	RET							; Done
-L_1579:
-	MVI	A,0x01					; Mark flying ...
-	STA	0x2085					; {ram.saucerHit} ... saucer has been hit
-	JMP	L_1545					; {} Remove player shot
+L_1579:	; 2029 already >= CE with 2002 set: mark 2085 hit, fall into L_1545 (2025=04, clear 2002)
+	MVI	A,0x01					; Saucer hit flag
+	STA	0x2085					; {ram.saucerHit}
+	JMP	L_1545					; Finish: shot status 04, clear alien-explode gate
 	; B is row number. C is column number (starts at 1).
 	; Return pointer to alien-status flag for current player.
 GetAlienStatPtr:
