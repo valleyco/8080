@@ -252,12 +252,15 @@ Rough decision tree (see asm for exact thresholds):
 | `PlayerShotHit` alien kill | `rack_kill_alien`, status `05` | `check_player_shot_hits_alien` |
 | `PlayerShotHit` / `L_1579` | `player_shot_hit` saucer band (`pix_l` ≥ `CE`), `saucer->hit`, status `04` | `check_player_shot_hits_saucer` |
 | `HandleAlienShot` (player band) | `alien_shot.c` → `player_hit_by_alien_shot`, `DrawPlayerDie`, `RemoveShip` | `check_alien_shot_kills_player`, `check_player_death_respawn` |
+| `HandleAlienShot` `DrawSprCollision` bunkers | `alien_shot.c` `draw_collision` → `vram_collision_merge` | `check_alien_shot_hits_shield` |
 
 **Lives hold (`DrawNumShips`)**: P1 stash **`21FF`** starts at 3; **`RemoveShip`** decrements then calls **`DrawNumShips`** with the new count. Icons are 16-row **`PlayerSprite`** blits at screen **`0x2701`**, **`+0x200`** per slot, remainder cleared until **`H ≥ 0x35`**. Native **`player.lives`** is total ships; **`player_lives_reserve_count`** = `lives - 1` while playing (two icons at start). **`player_draw_lives_hold`** runs from **`scene_attract_draw_status`**, **`main`** after init, and after death/respawn.
 
 **Saucer hit (`L_1579` / GameObj4)**: **`saucer_on_player_shot_hit`** sets **`2085`**, awards **`SaucerScrTab[208D]×10`** into **`GameScore`**, runs **SpriteSaucerExp** for **`0x1F`** ticks, then clears **`2084`**. **`EndOfBlowup`** advances **`208D`** (wrap at 15). Harness: **`check_player_shot_hits_saucer`**.
 
-Still open: alien-shot bunker erosion, `RememberShields` / `0x2142` buffers, game-over attract (`L_16C9`).
+**Alien shot bunkers**: **`HandleAlienShot`** **`DrawSprCollision`** uses the same CopyShields VRAM notch as the player shot (`vram_collision_merge` / `scene_shield_vram_contains`); overlap with **`2061`** and **`pix_l`** bands still ends the bolt via **`alien_shot_end_on_hit`**. Harness: **`check_alien_shot_hits_shield`**.
+
+Still open: `RememberShields` / `0x2142` buffers, game-over attract (`L_16C9`).
 
 ---
 
@@ -277,7 +280,7 @@ Still open: alien-shot bunker erosion, `RememberShields` / `0x2142` buffers, gam
 | Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
 | Invasion `CPI 0x28` | **Missing** | `CursorNextAlien` game-over path |
 | Game states / attract / score | **Missing** | |
-| Alien shots / UFO | **Partial** | Alien shots fire/move; player death + respawn; no bunker erosion |
+| Alien shots / UFO | **Partial** | Alien shots fire/move; player death + respawn; bunker erosion on **`DrawSprCollision`** |
 | `game_tick` order | **Partial** | Should mirror `L_081F` bundle vs ISR draw order |
 
 **Rule:** no new play-slice behavior without an asm label in code + a line in this checklist.

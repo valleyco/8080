@@ -30,3 +30,6 @@ void vram_write_rgb(const uint8_t *vram, uint32_t *rgb);
 
 int vram_lit_count(const uint8_t *vram);
 int sprite_lit_count(const uint8_t *data, size_t nbytes);
+
+/* DrawSprCollision one byte: overlap → *hit; CopyShields VRAM notched like shot.c. */
+void vram_collision_merge(uint8_t *vram, int dest, uint8_t mask, int *hit);

@@ -5,7 +5,6 @@
 #include "rack.h"
 #include "render.h"
 #include "saucer.h"
-#include "scene_attract.h"
 #include "sprites.h"
 
 static const Sprite *sprite_by_id(const char *want)
@@ -93,25 +92,6 @@ static int shot_rack_index(const Rack *rack, uint8_t shot_l, uint8_t shot_h)
     return rack_alien_index_from_grid(row, col);
 }
 
-static void collision_byte(uint8_t *vram, int dest, uint8_t mask, int *hit)
-{
-    if (dest < 0 || dest >= VRAM_SIZE || mask == 0) {
-        return;
-    }
-    if (vram[dest] & mask) {
-        *hit = 1;
-    }
-    if (scene_shield_vram_contains(dest)) {
-        if (vram[dest] & mask) {
-            vram[dest] = (uint8_t)(vram[dest] & (uint8_t)~mask);
-        } else {
-            vram[dest] |= mask;
-        }
-        return;
-    }
-    vram[dest] |= mask;
-}
-
 /* MovePlyShot → DrawSprCollision (invaders.asm): overlap → 2061, then STA 2002.
  * ROM ORA M always; CopyShields VRAM also notched here for visible bunker damage. */
 static int draw_shot_collision(const Shot *shot, uint8_t *vram)
@@ -130,8 +110,8 @@ static int draw_shot_collision(const Shot *shot, uint8_t *vram)
         uint8_t b0 = (uint8_t)(reg >> (8 - shift_amount));
         reg = (uint16_t)(reg >> 8);
         uint8_t b1 = (uint8_t)(reg >> (8 - shift_amount));
-        collision_byte(vram, dest, b0, &hit);
-        collision_byte(vram, dest + 1, b1, &hit);
+        vram_collision_merge(vram, dest, b0, &hit);
+        vram_collision_merge(vram, dest + 1, b1, &hit);
     }
     return hit;
 }

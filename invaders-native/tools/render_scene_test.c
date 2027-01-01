@@ -1058,6 +1058,61 @@ static void check_player_shot_hits_shield(void)
     pass("check_player_shot_hits_shield");
 }
 
+static void check_alien_shot_hits_shield(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Player player;
+    AlienShots shots;
+    AlienShotObj bolt;
+
+    player_init(&player);
+    player.alive = PLAYER_ALIVE_OK;
+    player.pix_h = 0x20;
+    player.pix_l = 0x30;
+
+    alien_shots_init(&shots);
+    bolt = shots.plunger;
+    bolt.status = 0x80;
+    /* Same bunker column as check_player_shot_hits_shield (shot 202A = 201B+8). */
+    bolt.pix_h = 0x40;
+
+    int found = 0;
+    int before = 0;
+    int after = 0;
+    uint8_t hit_l = 0;
+
+    for (int trial = 0x90; trial >= 0x20; trial -= 4) {
+        vram_clear(vram);
+        scene_attract_draw_shields(vram);
+        before = shield_lit_bits(vram);
+        if (before < 64) {
+            fail("check_alien_shot_hits_shield", "shields did not blit into VRAM");
+            return;
+        }
+        bolt = shots.plunger;
+        bolt.status = 0x80;
+        bolt.pix_h = 0x40;
+        bolt.pix_l = (uint8_t)trial;
+        alien_shot_collide_at(&bolt, &player, vram);
+        after = shield_lit_bits(vram);
+        if ((bolt.status & 0x01) && after < before) {
+            found = 1;
+            hit_l = (uint8_t)trial;
+            break;
+        }
+    }
+    if (!found) {
+        fail("check_alien_shot_hits_shield", "no pix_l caused bunker notch + shot blow-up");
+        return;
+    }
+    if (player_shot_l_in_kill_band(hit_l)) {
+        fail("check_alien_shot_hits_shield", "picked player kill band, not bunker");
+        return;
+    }
+
+    pass("check_alien_shot_hits_shield");
+}
+
 static int saucer_explode_vram_matches(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
 {
     int base = vram_index_pixel(pix_h, pix_l);
@@ -1641,6 +1696,7 @@ int main(int argc, char **argv)
     check_player_shot();
     check_player_shot_hits_alien();
     check_player_shot_hits_shield();
+    check_alien_shot_hits_shield();
     check_player_shot_hits_saucer();
     check_alien_shot();
     check_alien_shot_kills_player();

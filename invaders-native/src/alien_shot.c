@@ -74,18 +74,8 @@ static int draw_collision(const AlienShotObj *shot, uint8_t *vram)
         uint8_t b0, b1;
         int dest = idx + row * VRAM_STRIDE;
         shift_pair(shot->pix_l, rows[row], &b0, &b1);
-        if (dest >= 0 && dest < VRAM_SIZE) {
-            if (vram[dest] & b0) {
-                hit = 1;
-            }
-            vram[dest] |= b0;
-        }
-        if (dest + 1 >= 0 && dest + 1 < VRAM_SIZE) {
-            if (vram[dest + 1] & b1) {
-                hit = 1;
-            }
-            vram[dest + 1] |= b1;
-        }
+        vram_collision_merge(vram, dest, b0, &hit);
+        vram_collision_merge(vram, dest + 1, b1, &hit);
     }
     return hit;
 }

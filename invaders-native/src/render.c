@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "scene_attract.h"
+
 void vram_clear(uint8_t *vram)
 {
     memset(vram, 0, VRAM_SIZE);
@@ -117,6 +119,25 @@ void vram_blit_landscape(uint8_t *vram, int x, int y,
             }
         }
     }
+}
+
+void vram_collision_merge(uint8_t *vram, int dest, uint8_t mask, int *hit)
+{
+    if (dest < 0 || dest >= VRAM_SIZE || mask == 0) {
+        return;
+    }
+    if (vram[dest] & mask) {
+        *hit = 1;
+    }
+    if (scene_shield_vram_contains(dest)) {
+        if (vram[dest] & mask) {
+            vram[dest] = (uint8_t)(vram[dest] & (uint8_t)~mask);
+        } else {
+            vram[dest] |= mask;
+        }
+        return;
+    }
+    vram[dest] |= mask;
 }
 
 void vram_write_rgb(const uint8_t *vram, uint32_t *rgb)
