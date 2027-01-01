@@ -11,6 +11,7 @@
 *.lo
 /invaders/invaders
 /invaders/src/invaders_glade.h
+/console/console
 /invaders/rom/*
 !/invaders/rom/Makefile
 emu-machine/wav/*.h

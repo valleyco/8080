@@ -1,20 +1,21 @@
 # compiler flags:
 #  -g     - this flag adds debugging information to the executable file
 #  -Wall  - this flag is used to turn on most compiler warnings
-CC = gcc
+ifeq ($(origin CC),default)
+CC := cc
+endif
 
-.PHONY: test
+.PHONY: all test clean re
 
 LIBRARY = emu-cpu-8080
 
-
 NAME    :=  lib$(LIBRARY)$(LIBS_NAME_SUFFIX)
-SNAME   :=  ../$(NAME).a
-DNAME   :=  ../$(NAME).so
+SNAME   :=  $(NAME).a
+DNAME   :=  $(NAME).so
 
 LDFLAGS :=  -L.
 
-SRCS := $(wildcard *.c)
+SRCS := $(wildcard src/*.c)
 
 OBJS = $(SRCS:.c=.o)
 
@@ -24,10 +25,8 @@ DEPFLAGS = -MT $@ -MMD -MP -MF $(DEPDIR)/$*.d
 
 all: $(SNAME) $(DNAME) test
 
-%.o: %.c
-%.o: %.c $(DEPDIR)/%.d | $(DEPDIR)
-	$(CC) $(DEPFLAGS) -o $@ $(CFLAGS) $<
-
+src/%.o: src/%.c $(DEPDIR)/%.d | $(DEPDIR)
+	$(CC) $(DEPFLAGS) -c -o $@ $(CFLAGS) $<
 
 $(DEPDIR): ; @mkdir -p $@
 
@@ -35,20 +34,21 @@ $(SNAME): $(OBJS)
 	$(AR) $(ARFLAGS) $@ $^
 
 $(DNAME): $(OBJS)
-	$(CC) $(LDFLAGS) -shared $^ -o $@ $(LDLIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -shared $^ -o $@ $(LDLIBS)
 
-DEPFILES := $(SRCS:%.c=$(DEPDIR)/%.d)
+DEPFILES := $(SRCS:src/%.c=$(DEPDIR)/%.d)
 
 $(DEPFILES):
 
 include $(wildcard $(DEPFILES))
 
-
-
 clean:
-	$(RM) -fr $(SNAME) $(DNAME) *.o $(DEPDIR)
+	$(RM) -fr $(SNAME) $(DNAME) $(OBJS) $(DEPDIR) src/.deps
+	$(MAKE) -C test clean
 
-re: clean all
+re:
+	$(MAKE) clean
+	$(MAKE) all
 
-test:
-	make -C ../test CPULIB=$(DNAME)
+test: $(DNAME)
+	$(MAKE) -C test CPULIB=../$(DNAME)

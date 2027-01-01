@@ -14,4 +14,6 @@ invaders.rom: $(ROMS)
 clean:
 	rm -f invaders.rom invaders.rom.h
 
-re: clean all
+re:
+	$(MAKE) clean
+	$(MAKE) all

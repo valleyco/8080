@@ -1,0 +1,5 @@
+src/*.bin
+src/*.lst
+src/diag
+src/*.s19
+/console
