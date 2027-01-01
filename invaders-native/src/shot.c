@@ -343,5 +343,7 @@ void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uin
     game_obj1(shot, player, saucer, rack, vram);
     plr_fire(shot, player, fire);
     player_shot_hit(shot, rack, saucer, vram, score);
+    /* PlyrShotAndBump: PlayerShotHit then RackBump before the next cursor march. */
+    rack_bump(rack, vram);
     alien_explosion_tick(shot, rack, vram);
 }

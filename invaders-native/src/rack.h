@@ -36,8 +36,11 @@ typedef struct {
 
 void rack_init(Rack *rack);
 
-/* One video frame, 1/60 s: CursorNextAlien, DrawAlien, CountAliens, RackBump. */
+/* One video frame, 1/60 s: CursorNextAlien, DrawAlien, CountAliens. */
 void rack_tick(Rack *rack, uint8_t *vram);
+
+/* PlyrShotAndBump: probe edge columns 0x3EA4 / 0x2524 (L_15C5), set 2007/2008/200D. */
+void rack_bump(Rack *rack, const uint8_t *vram);
 
 /* Clear one rack row and erase those aliens at the HL where they were last drawn. */
 void rack_remove_row(Rack *rack, uint8_t *vram, int row);

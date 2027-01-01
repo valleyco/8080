@@ -44,10 +44,10 @@ static void anim_tick(void *user)
     Anim *anim = user;
     /* ReadInputs for player 1 is IN 01. Bit 6 is right, bit 5 is left, bit 4 is shot. */
     int port1 = anim->keyboard->read[1](anim->keyboard);
-    rack_tick(anim->rack, anim->vram);
     player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
     shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
               anim->score);
+    rack_tick(anim->rack, anim->vram);
     saucer_tick(anim->saucer, anim->rack, anim->vram);
     alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
     vram_write_rgb(anim->vram, anim->landscape);

@@ -274,7 +274,7 @@ Still open: `RememberShields` / `0x2142` buffers, game-over attract (`L_16C9`).
 | Rack ref `0x2009`/`0x200A` | **OK** | `ref_2009`/`ref_200a` + `playfield_alien_pixel_at` matches `GetAlienCoords` |
 | Rack cursor / `MoveRefAlien` | **Partial** | Wrap at 55; no `waitOnDraw`, no skip-dead loop in one tick, no draw-one-alien |
 | Fleet sound delay table | **Wrong place** | Removed from cursor; **not** implemented as `TimeFleetSound` stub yet |
-| `RackBump` | **Missing** | Edge probe / `refAlienDX`/`DY` not in C |
+| `RackBump` / `PlyrShotAndBump` | **OK** | `rack_bump` (L_15C5 probes); called after `PlayerShotHit` in `shot_tick`; `check_rack_bump_one_alien`, march in `check_alien_march` |
 | `RunGameObjs` timers | **Missing** | Player moves every tick while held (ROM object timers) |
 | `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`, saucer band + **`SaucerScrTab`** + explode (`L_1579` / `CE`) |
 | Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |

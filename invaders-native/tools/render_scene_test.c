@@ -26,6 +26,13 @@
 
 static int g_fails;
 
+/* PlyrShotAndBump without a player shot: bump then ISR cursor/draw. */
+static void rack_sim_frame(Rack *rack, uint8_t *vram)
+{
+    rack_bump(rack, vram);
+    rack_tick(rack, vram);
+}
+
 static void fail(const char *name, const char *detail)
 {
     fprintf(stderr, "FAIL %s: %s\n", name, detail);
@@ -330,7 +337,7 @@ static void check_alien_march(void)
         fail("check_alien_march", "rack_init does not match ROM mirror 1B00");
         return;
     }
-    rack_tick(&rack, vram);
+    rack_sim_frame(&rack, vram);
     if (rack.index != 0 || rack.wait != 0 ||
         alien_slot_lit(vram, 0x38, 0x78) == 0 || alien_slot_lit(vram, 0x48, 0x78) != 0) {
         char buf[112];
@@ -340,7 +347,7 @@ static void check_alien_march(void)
         return;
     }
 
-    rack_tick(&rack, vram);
+    rack_sim_frame(&rack, vram);
     if (rack.index != 1 || alien_slot_lit(vram, 0x48, 0x78) == 0) {
         char buf[96];
         snprintf(buf, sizeof buf, "second tick index=%u slot1=%d; one alien step per 1/60s",
@@ -350,7 +357,7 @@ static void check_alien_march(void)
     }
 
     for (int i = 2; i < 55; i++) {
-        rack_tick(&rack, vram);
+        rack_sim_frame(&rack, vram);
     }
     if (rack.index != 54 || rack.ref_h != 0x38 || rack.frame != 0 || rack_live_count(&rack) != 55) {
         char buf[112];
@@ -361,7 +368,7 @@ static void check_alien_march(void)
     }
 
     /* CursorNextAlien CPI 0x37 → MoveRefAlien: 200A += 2, frame toggles, index 0. */
-    rack_tick(&rack, vram);
+    rack_sim_frame(&rack, vram);
     if (rack.index != 0 || rack.ref_h != 0x3A || rack.ref_l != 0x78 || rack.frame != 1) {
         char buf[112];
         snprintf(buf, sizeof buf, "wrap index=%u ref=%02X%02X frame=%u want index 0 ref 3A78 frame 1",
@@ -374,7 +381,7 @@ static void check_alien_march(void)
     playfield_background(vram);
     rack_init(&rack);
     for (int i = 0; i < 22; i++) {
-        rack_tick(&rack, vram);
+        rack_sim_frame(&rack, vram);
     }
     if (rack.index != 21) {
         char buf[64];
@@ -389,7 +396,7 @@ static void check_alien_march(void)
         fail("check_alien_march", buf);
         return;
     }
-    rack_tick(&rack, vram);
+    rack_sim_frame(&rack, vram);
     if (rack.index != 33) {
         char buf[96];
         snprintf(buf, sizeof buf, "dead row 2 left index=%u want 33 (skip 22..32 in one cursor step)",
@@ -422,7 +429,7 @@ static void check_alien_march(void)
     rack_init(&rack);
     rack_remove_row(&rack, vram, 4);
     for (int i = 0; i < 44; i++) {
-        rack_tick(&rack, vram);
+        rack_sim_frame(&rack, vram);
     }
     if (rack.index != 43 || rack.ref_h != 0x38 || rack_live_count(&rack) != 44) {
         char buf[96];
@@ -431,7 +438,7 @@ static void check_alien_march(void)
         fail("check_alien_march", buf);
         return;
     }
-    rack_tick(&rack, vram);
+    rack_sim_frame(&rack, vram);
     if (rack.ref_h != 0x3A || rack.frame != 1 || rack.index != 0) {
         char buf[96];
         snprintf(buf, sizeof buf, "row 4 removed: wrap ref_h=%02X frame=%u index=%u want 3A/1/0",
@@ -445,7 +452,7 @@ static void check_alien_march(void)
     rack_init(&rack);
     int dropped = 0;
     for (int i = 0; i < 60 * 12; i++) {
-        rack_tick(&rack, vram);
+        rack_sim_frame(&rack, vram);
         if (rack.ref_l != 0x78) {
             dropped = 1;
             break;
@@ -461,7 +468,7 @@ static void check_alien_march(void)
     /* Drop tick already redrew index 0. 54 more ticks redraw the rest at L=70.
      * Shift 0: the old sprite byte is landscape x=0x78. DrawSprite's second byte clears it. */
     for (int i = 0; i < 54; i++) {
-        rack_tick(&rack, vram);
+        rack_sim_frame(&rack, vram);
     }
     if (rack.ref_l != 0x70 || rack.index != 54) {
         char buf[80];
@@ -490,6 +497,54 @@ static void check_alien_march(void)
     }
 
     pass("check_alien_march");
+}
+
+static void paint_edge_column(uint8_t *vram, uint16_t screen_hl)
+{
+    for (int i = 0; i < 0x17; i++) {
+        uint16_t hl = (uint16_t)(screen_hl + i);
+        int idx = vram_index_screen((uint8_t)(hl >> 8), (uint8_t)(hl & 0xFF));
+        if (idx >= 0 && idx < VRAM_SIZE) {
+            vram[idx] = 0xFF;
+        }
+    }
+}
+
+static void check_rack_bump_one_alien(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+
+    vram_clear(vram);
+    rack_init(&rack);
+    for (int i = 1; i < 55; i++) {
+        rack.alive[i] = 0;
+    }
+    rack.live_count = 1;
+    rack.direction = 1;
+    paint_edge_column(vram, 0x2524);
+    rack_bump(&rack, vram);
+    if (rack.delta_h != 0x03 || rack.delta_l != RACK_DOWN_DELTA || rack.direction != 0) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "L_18F1: delta_h=%02X delta_l=%02X dir=%u want 03/F8/0",
+                 rack.delta_h, rack.delta_l, rack.direction);
+        fail("check_rack_bump_one_alien", buf);
+        return;
+    }
+
+    rack_init(&rack);
+    rack.direction = 0;
+    paint_edge_column(vram, 0x3EA4);
+    rack_bump(&rack, vram);
+    if (rack.delta_h != 0xFE || rack.delta_l != RACK_DOWN_DELTA || rack.direction != 1) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "right bump: delta_h=%02X delta_l=%02X dir=%u want FE/F8/1",
+                 rack.delta_h, rack.delta_l, rack.direction);
+        fail("check_rack_bump_one_alien", buf);
+        return;
+    }
+
+    pass("check_rack_bump_one_alien");
 }
 
 static int saucer_vram_matches(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
@@ -522,7 +577,7 @@ static int saucer_vram_clear(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
 
 static void frame_tick(Rack *rack, Saucer *saucer, uint8_t *vram)
 {
-    rack_tick(rack, vram);
+    rack_sim_frame(rack, vram);
     saucer_tick(saucer, rack, vram);
 }
 
@@ -1691,6 +1746,7 @@ int main(int argc, char **argv)
     check_font_glyphs();
     check_demo_all();
     check_alien_march();
+    check_rack_bump_one_alien();
     check_saucer();
     check_player_move();
     check_player_shot();
@@ -1725,7 +1781,7 @@ int main(int argc, char **argv)
         scene_attract_draw_base(vram);
         rack_init(&rack);
         for (int i = 0; i < 56; i++) {
-            rack_tick(&rack, vram);
+            rack_sim_frame(&rack, vram);
         }
         vram_write_rgb(vram, land);
         char path[512];
@@ -1798,7 +1854,7 @@ int main(int argc, char **argv)
         alien_shots_init(&shots);
         int shown = 0;
         for (int i = 0; i < 400; i++) {
-            rack_tick(&rack, vram);
+            rack_sim_frame(&rack, vram);
             player_tick(&player, vram, 0, 0);
             alien_shots_tick(&shots, &saucer, &rack, &player, vram);
             if ((shots.roll.status & 0x80) && !(shots.roll.status & 0x01) && shots.roll.steps > 2) {

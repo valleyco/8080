@@ -2116,7 +2116,7 @@ SoundBits3On:
 InitAliensP2:
 	LXI	H,0x2200
 	JMP	L_01C3
-PlyrShotAndBump:
+PlyrShotAndBump:	; Native shot_tick: PlayerShotHit then rack_bump before rack_tick cursor march
 	CALL	PlayerShotHit
 	JMP	RackBump
 

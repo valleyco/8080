@@ -181,7 +181,7 @@ static int edge_hit(const uint8_t *vram, uint16_t screen_hl)
     return 0;
 }
 
-static void rack_bump(Rack *rack, const uint8_t *vram)
+void rack_bump(Rack *rack, const uint8_t *vram)
 {
     if (rack->direction == 0) {
         if (!edge_hit(vram, 0x3EA4)) {
@@ -222,7 +222,6 @@ void rack_tick(Rack *rack, uint8_t *vram)
     cursor_next_alien(rack);
     draw_alien(rack, vram);
     count_aliens(rack);
-    rack_bump(rack, vram);
 }
 
 void rack_remove_row(Rack *rack, uint8_t *vram, int row)
