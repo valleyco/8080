@@ -262,7 +262,7 @@ Rough decision tree (see asm for exact thresholds):
 
 **Saucer / UFO**: ROM **`GameObj4`** and **`TimeToSaucer`** share **`2032`/`2080`** with alien shots — native drives flight only from **`alien_shots_tick`**; **`saucer_tick`** is explode-only. **`CompYToBeam`** still splits motion across the two ISRs (mid-screen feels faster when **`pix_h` & 0x80** flips). Harness: **`check_saucer`**.
 
-**Rack horizontal wrap**: **`RackBump`** only probes bunker columns; eroded edges let **`ref_h`** march until **`uint8_t`** overflow wraps **`ref_h + 0xA0`**. Native also turns at **`RACK_REF_H_RIGHT_MAX`/`LEFT_MIN`**. Harness: **`check_rack_pix_h_bound`**.
+**Rack horizontal wrap**: **`RackBump`** probes **`0x3EA4`/`0x2524`** like ROM; when bunkers are gone, native also turns from **live column extent** (`ref_h + max_col×16`) past **`0xD8`/`0x38`**, not fixed **`ref_h > 0x5F`** (that turned narrow fleets mid-screen). Harness: **`check_rack_pix_h_bound`**.
 
 **Round end / `L_16C9`**: After **`RemoveShip`** leaves **`21FF`** at 0 or **`invaded`**, **`game_tick`** clears **`2068`**, prints GAME OVER at **`0x2D18`**, hold, **`ClearPlayField`**, **`20EF=0`**. Invasion also runs **`L_16E6`** death (**`invasion_death`**, no respawn). Harness: **`check_lives_game_over`**, **`check_invasion_game_over`**.
 

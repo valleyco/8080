@@ -8,9 +8,12 @@
 #define RACK_INDEX_WRAP 0x37 /* CursorNextAlien CPI 0x37 */
 #define RACK_DOWN_DELTA 0xF8 /* ROM mirror 1B0E, added to 2009 on a bump */
 #define RACK_INVASION_L 0x28 /* CursorNextAlien CPI 0x28 / JC */
-/* GetAlienCoords: rightmost pix H is ref_h + 0xA0; uint8 wrap past 0x5F teleports the rack. */
-#define RACK_REF_H_RIGHT_MAX 0x5F
-#define RACK_REF_H_LEFT_MIN 0x18
+/* Full-row uint8 wrap when column 10 is live (GetAlienCoords ref_h + 0xA0). */
+#define RACK_REF_H_FULL_ROW_MAX 0x5F
+#define RACK_REF_H_FULL_ROW_MIN 0x18
+/* Narrow fleet: bump when ref_h + min/max live column reaches playfield edge. */
+#define RACK_REF_H_RIGHT_EDGE 0xD8
+#define RACK_REF_H_LEFT_EDGE 0x38
 
 typedef struct {
     uint8_t alive[55];

@@ -181,6 +181,63 @@ void rack_cursor_next(Rack *rack)
     }
 }
 
+/* Extents of live grid columns (0..10). Used when bunker probes miss eroded edges. */
+static int rack_min_live_col(const Rack *rack)
+{
+    int min_c = 11;
+    for (int i = 0; i < 55; i++) {
+        if (rack->alive[i]) {
+            int c = i % 11;
+            if (c < min_c) {
+                min_c = c;
+            }
+        }
+    }
+    return min_c <= 10 ? min_c : -1;
+}
+
+static int rack_max_live_col(const Rack *rack)
+{
+    int max_c = -1;
+    for (int i = 0; i < 55; i++) {
+        if (rack->alive[i]) {
+            int c = i % 11;
+            if (c > max_c) {
+                max_c = c;
+            }
+        }
+    }
+    return max_c;
+}
+
+/* ROM has only L_15C5 probes; fallback when bunkers no longer hit. Full 11 columns keep the
+ * ref_h > 0x5F uint8 wrap guard; narrow fleets use rightmost live column vs playfield edge. */
+static int ref_h_past_right_extent(const Rack *rack)
+{
+    int max_c = rack_max_live_col(rack);
+    if (max_c < 0) {
+        return 0;
+    }
+    if (max_c >= 10) {
+        return rack->ref_h > RACK_REF_H_FULL_ROW_MAX;
+    }
+    unsigned right_edge = (unsigned)rack->ref_h + (unsigned)(max_c * 0x10) + 8;
+    return right_edge >= RACK_REF_H_RIGHT_EDGE;
+}
+
+static int ref_h_past_left_extent(const Rack *rack)
+{
+    int min_c = rack_min_live_col(rack);
+    if (min_c < 0) {
+        return 0;
+    }
+    if (min_c <= 0) {
+        return rack->ref_h < RACK_REF_H_FULL_ROW_MIN;
+    }
+    unsigned left_edge = (unsigned)rack->ref_h + (unsigned)(min_c * 0x10);
+    return left_edge <= RACK_REF_H_LEFT_EDGE;
+}
+
 /* RackBump L_15C5: 23 VRAM bytes, carry set if any byte is nonzero. */
 static int edge_hit(const uint8_t *vram, uint16_t screen_hl)
 {
@@ -197,13 +254,13 @@ static int edge_hit(const uint8_t *vram, uint16_t screen_hl)
 void rack_bump(Rack *rack, const uint8_t *vram)
 {
     if (rack->direction == 0) {
-        if (!edge_hit(vram, 0x3EA4) && rack->ref_h <= RACK_REF_H_RIGHT_MAX) {
+        if (!edge_hit(vram, 0x3EA4) && !ref_h_past_right_extent(rack)) {
             return;
         }
         rack->delta_h = 0xFE;
         rack->direction = 1;
     } else {
-        if (!edge_hit(vram, 0x2524) && rack->ref_h >= RACK_REF_H_LEFT_MIN) {
+        if (!edge_hit(vram, 0x2524) && !ref_h_past_left_extent(rack)) {
             return;
         }
         rack->delta_h = (rack->live_count == 1) ? 0x03 : 0x02;

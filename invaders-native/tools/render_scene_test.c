@@ -634,6 +634,20 @@ static void check_rack_pix_h_bound(void)
         return;
     }
 
+    rack_init(&rack);
+    for (int i = 0; i < 55; i++) {
+        int c = i % 11;
+        rack.alive[i] = (c == 4 || c == 5) ? 1 : 0;
+    }
+    rack.live_count = 10;
+    rack.direction = 0;
+    rack.ref_h = 0x60;
+    rack_bump(&rack, vram);
+    if (rack.delta_l != 0 || rack.direction != 0) {
+        fail("check_rack_pix_h_bound", "two middle columns must not bump on ref_h alone at 60");
+        return;
+    }
+
     pass("check_rack_pix_h_bound");
 }
 
