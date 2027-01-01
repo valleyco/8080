@@ -8,6 +8,7 @@
 #include "saucer.h"
 #include "render.h"
 #include "scene_attract.h"
+#include "shields.h"
 #include "shot.h"
 
 static uint8_t bcd_add_one(uint8_t bcd)
@@ -45,6 +46,7 @@ void game_init(Game *game)
     game->mode = GAME_MODE_ATTRACT;
     game->credits = 0;
     game->two_players = 0;
+    game->active_player = 0;
     game->invasion_applied = 0;
     game->over_active = 0;
     game->over_timer = 0;
@@ -114,6 +116,7 @@ void game_start_new_game(Game *game, const GameBoot *boot, int two_player)
 
     game->credits = bcd_sub_one(game->credits);
     game->two_players = (uint8_t)(two_player ? 1 : 0);
+    game->active_player = 0;
     game->mode = GAME_MODE_PLAY;
     game->invasion_applied = 0;
     game->over_active = 0;
@@ -133,14 +136,26 @@ void game_start_new_game(Game *game, const GameBoot *boot, int two_player)
         alien_shots_init(boot->alien_shots);
     }
 
+    shields_init_template(game->shields_p1);
+    shields_init_template(game->shields_p2);
+
     vram_clear(boot->vram);
     scene_attract_draw_status_credits(boot->vram, game->credits);
     scene_attract_draw_bottom_line(boot->vram);
-    scene_attract_draw_shields(boot->vram);
+    game_restore_active_shields(game, boot->vram);
     scene_attract_draw_player(boot->vram);
     scene_attract_draw_rack(boot->vram);
     rack_note_scene_drawn(boot->rack);
     player_draw_lives_hold(boot->vram, boot->player);
+}
+
+void game_restore_active_shields(const Game *game, uint8_t *vram)
+{
+    if (game->active_player == 0) {
+        shields_restore(vram, game->shields_p1);
+    } else {
+        shields_restore(vram, game->shields_p2);
+    }
 }
 
 static void game_begin_over(Game *game, Player *player, Rack *rack, uint8_t *vram)

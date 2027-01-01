@@ -266,7 +266,7 @@ Rough decision tree (see asm for exact thresholds):
 
 **Round end / `L_16C9`**: After **`RemoveShip`** leaves **`21FF`** at 0 or **`invaded`**, **`game_tick`** clears **`2068`**, prints GAME OVER at **`0x2D18`**, hold, **`ClearPlayField`**, **`20EF=0`**. Invasion also runs **`L_16E6`** death (**`invasion_death`**, no respawn). Harness: **`check_lives_game_over`**, **`check_invasion_game_over`**.
 
-Still open: `RememberShields` / `0x2142` buffers, full two-player **`L_1671`** interstitial, score print on game over.
+Still open: 2P **`RememberShields1/2`** on **`L_02ED`** swap, full two-player **`L_1671`** interstitial, score print on game over.
 
 ---
 
@@ -283,7 +283,7 @@ Still open: `RememberShields` / `0x2142` buffers, full two-player **`L_1671`** i
 | `RackBump` / `PlyrShotAndBump` | **OK** | `rack_bump` (L_15C5 probes); called after `PlayerShotHit` in `shot_tick`; `check_rack_bump_one_alien`, march in `check_alien_march` |
 | `RunGameObjs` timers | **Partial** | `player_tick`: `2010`/`2011` countdown (`check_player_move`); `shot_tick`: `GameObj1`×2 + `CompYToBeam` on `202A`; alien objs in `alien_shots_tick`; no unified `RunGameObjs` walker |
 | `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`, saucer band + **`SaucerScrTab`** + explode (`L_1579` / `CE`) |
-| Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
+| Shields in play | **Partial** | `shields.c`: P1/P2 **`2142`/`2242`** banks, **`RememberShields`/`RestoreShields`** HL walk; **`game_start_new_game`** `DrawShieldPl1`; live erosion unchanged; 2P swap remember not wired |
 | Invasion `CPI 0x28` | **Partial** | `rack` flag + `game_tick` death / `L_16C9` banner / attract; no `L_16E6` spin |
 | Game states / attract / score | **Partial** | Boot in attract (`game_init`); **I** / port1 bit0 coin → `20EB` BCD + `DrawNumCredits`; **1** / **2** start → `NewGame` (`game_start_new_game`, consumes credit, `20CE` for 2P); `WaitForStart` text when credits > 0; game over hold → attract + wait-start (no splash/demo ISR yet); score RAM not fully wired |
 | Alien shots / UFO | **Partial** | Alien shots fire/move; player death + respawn; bunker erosion on **`DrawSprCollision`** |

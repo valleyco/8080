@@ -16,6 +16,7 @@
 #include "rack.h"
 #include "saucer.h"
 #include "scene_attract.h"
+#include "shields.h"
 #include "shot.h"
 #include "scene_demo.h"
 #include "screen.h"
@@ -1233,6 +1234,61 @@ static void check_player_shot_hits_shield(void)
     pass("check_player_shot_hits_shield");
 }
 
+static void check_shields_remember_restore_buffer(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    ShieldBank bank;
+    int idx;
+
+    vram_clear(vram);
+    scene_attract_draw_shields(vram);
+    int pristine = shield_lit_bits(vram);
+    if (pristine < 64) {
+        fail("check_shields_remember_restore_buffer", "shields did not blit");
+        return;
+    }
+
+    idx = vram_index_screen((uint8_t)(SHIELD_SCREEN_HL >> 8), (uint8_t)(SHIELD_SCREEN_HL & 0xFF));
+    if (idx < 0 || idx >= VRAM_SIZE) {
+        fail("check_shields_remember_restore_buffer", "bunker 0 HL index");
+        return;
+    }
+    vram[idx] = 0;
+    int after_hole = shield_lit_bits(vram);
+    if (after_hole >= pristine) {
+        fail("check_shields_remember_restore_buffer", "expected bunker damage on VRAM before remember");
+        return;
+    }
+
+    shields_remember(vram, bank);
+    vram_clear(vram);
+    if (shield_lit_bits(vram) != 0) {
+        fail("check_shields_remember_restore_buffer", "VRAM should be empty after clear");
+        return;
+    }
+
+    shields_restore(vram, bank);
+    int restored = shield_lit_bits(vram);
+    if (restored != after_hole) {
+        char buf[128];
+        snprintf(buf, sizeof buf, "restored lit=%d want=%d (RememberShields/RestoreShields)",
+                 restored, after_hole);
+        fail("check_shields_remember_restore_buffer", buf);
+        return;
+    }
+
+    shields_init_template(bank);
+    vram_clear(vram);
+    shields_restore(vram, bank);
+    int fresh = shield_lit_bits(vram);
+    if (fresh < 64 || fresh != pristine) {
+        fail("check_shields_remember_restore_buffer", "DrawShieldPl1 template restore mismatch");
+        return;
+    }
+
+    pass("check_shields_remember_restore_buffer");
+}
+
 static void check_alien_shot_hits_shield(void)
 {
     uint8_t vram[VRAM_SIZE];
@@ -2108,6 +2164,7 @@ int main(int argc, char **argv)
     check_player_shot();
     check_player_shot_hits_alien();
     check_player_shot_hits_shield();
+    check_shields_remember_restore_buffer();
     check_alien_shot_hits_shield();
     check_player_shot_hits_saucer();
     check_alien_shot();
