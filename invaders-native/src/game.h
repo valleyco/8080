@@ -29,6 +29,11 @@ typedef struct Game {
     uint8_t credits; /* 20EB BCD */
     uint8_t two_players; /* 20CE */
     uint8_t active_player; /* 2067: 0x21 = P1, 0x22 = P2 */
+    uint8_t attract_phase; /* insert coin vs L_0B71 demo (20EF still 0) */
+    uint8_t splash_isr_task; /* 20C1 */
+    uint8_t attract_timer; /* frames before demo when credits=0 */
+    uint8_t demo_cmd_idx;
+    uint8_t next_demo_cmd; /* 201D */
     uint8_t invasion_applied;
     uint8_t over_active;
     uint8_t over_timer;
@@ -52,8 +57,14 @@ int game_play_active(const Game *game);
 
 int game_attract_active(const Game *game);
 
-/* Coin / start while 20EF=0 (demo ISR splash not implemented). */
+/* L_0B71: 20EF=0 and 20C1 bit0 — rack/shot/alien objs run without credit play. */
+int game_demo_active(const Game *game);
+
+/* Coin / start while 20EF=0. */
 void game_attract_input(Game *game, const GameBoot *boot, int port1, int port1_prev);
+
+/* INSERT COIN delay, demo start L_0B4A, demo end L_0B89; call every frame in attract. */
+void game_attract_tick(Game *game, const GameBoot *boot);
 
 void game_start_new_game(Game *game, const GameBoot *boot, int two_player);
 

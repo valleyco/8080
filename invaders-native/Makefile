@@ -18,8 +18,8 @@ GTK_CFLAGS := $(shell pkg-config --cflags gtk+-3.0 2>/dev/null)
 GTK_LIBS := $(shell pkg-config --libs gtk+-3.0 2>/dev/null)
 
 CORE_SRCS := src/render.c src/display.c src/alien_sprite.c src/scene_attract.c src/scene_demo.c \
-	src/shields.c src/rack.c src/saucer.c src/player.c src/shot.c src/score.c src/alien_shot.c \
-	src/game.c \
+	src/demo.c src/shields.c src/rack.c src/saucer.c src/player.c src/shot.c src/score.c \
+	src/alien_shot.c src/game.c \
 	assets/sprites/generated/sprites.c assets/font/generated/font_rom.c
 CORE_OBJS := $(CORE_SRCS:.c=.o)
 

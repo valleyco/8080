@@ -285,7 +285,7 @@ Still open: 2P **`RememberShields1/2`** on **`L_02ED`** swap, full two-player **
 | `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`, saucer band + **`SaucerScrTab`** + explode (`L_1579` / `CE`) |
 | Shields in play | **Partial** | `shields.c`: P1/P2 **`2142`/`2242`** banks, **`RememberShields`/`RestoreShields`** HL walk; **`game_start_new_game`** `DrawShieldPl1`; live erosion unchanged; 2P swap remember not wired |
 | Invasion `CPI 0x28` | **Partial** | `rack` flag + `game_tick` death / `L_16C9` banner / attract; no `L_16E6` spin |
-| Game states / attract / score | **Partial** | Boot in attract (`game_init`); **I** / port1 bit0 coin → `20EB` BCD + `DrawNumCredits`; **1** / **2** start → `NewGame` (`game_start_new_game`, consumes credit, `20CE` for 2P); `WaitForStart` text when credits > 0; game over hold → attract + wait-start (no splash/demo ISR yet); score RAM not fully wired |
+| Game states / attract / score | **Partial** | Boot attract; **I** coin / **1**/**2** start → `NewGame`; credits>0 `WaitForStart`; credits=0 **INSERT COIN** then **`game_attract_tick` → L_0B4A** silent demo (`20C1` bit0, `PlrFireOrDemo`/`DemoCommands`, no `L_0AEA` splash ISR yet); demo death → MessageCoin; game over → attract; score RAM partial |
 | Alien shots / UFO | **Partial** | Alien shots fire/move; player death + respawn; bunker erosion on **`DrawSprCollision`** |
 | `game_tick` order | **Partial** | Should mirror `L_081F` bundle vs ISR draw order |
 

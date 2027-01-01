@@ -5,6 +5,7 @@
 #include "alien_shot.h"
 #include "display.h"
 #include "emu-keyboard.h"
+#include "demo.h"
 #include "game.h"
 #include "gtk_view.h"
 #include "keyboard.h"
@@ -58,12 +59,25 @@ static void anim_tick(void *user)
 
     if (game_attract_active(anim->game)) {
         game_attract_input(anim->game, &boot, port1, anim->port1_prev);
+        game_attract_tick(anim->game, &boot);
     }
 
-    if (game_play_active(anim->game)) {
+    if (game_demo_active(anim->game)) {
+        int right = 0;
+        int left = 0;
+        demo_player_inputs(anim->game, &right, &left);
+        player_tick(anim->player, anim->vram, right, left);
+        shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, 0, anim->score,
+                  anim->game);
+        if (rack_tick(anim->rack, anim->vram) && anim->shot->status == 0x05) {
+            anim->shot->status = 0x04;
+        }
+        alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
+        saucer_tick(anim->saucer, anim->rack, anim->vram);
+    } else if (game_play_active(anim->game)) {
         player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
-        shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
-                  anim->score);
+        shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram,
+                  (port1 & 0x10) != 0, anim->score, anim->game);
         if (rack_tick(anim->rack, anim->vram) && anim->shot->status == 0x05) {
             anim->shot->status = 0x04;
         }

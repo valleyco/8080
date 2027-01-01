@@ -1,5 +1,8 @@
 #include "shot.h"
 
+#include "demo.h"
+#include "game.h"
+
 #include <string.h>
 
 #include "rack.h"
@@ -328,7 +331,7 @@ void shot_cancel_for_player_hit(Shot *shot, uint8_t *vram)
 }
 
 void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram, int fire,
-              GameScore *score)
+              GameScore *score, Game *game)
 {
     if (player->alive != PLAYER_ALIVE_OK) {
         shot_cancel_for_player_hit(shot, vram);
@@ -338,7 +341,11 @@ void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uin
     /* RunGameObjs from 2020 (mid) then again after 2032→2080 copy (VBLANK). */
     game_obj1(shot, player, saucer, rack, vram, 0x00);
     game_obj1(shot, player, saucer, rack, vram, 0x80);
-    plr_fire(shot, player, fire);
+    if (game && game_demo_active(game)) {
+        demo_plr_fire(game, shot, player);
+    } else {
+        plr_fire(shot, player, fire);
+    }
     player_shot_hit(shot, rack, saucer, vram, score);
     /* PlyrShotAndBump: PlayerShotHit then RackBump before the next cursor march. */
     rack_bump(rack, vram);

@@ -8,6 +8,8 @@
 #include "score.h"
 #include "screen.h"
 
+struct Game;
+
 /* ROM mirror 1B20: timer 00 00, handler GameObj1, status 2025=00,
  * sprite 1C90, pix L 28, pix H 30, 1 row, delta 04, fire bounce 00. */
 typedef struct Shot {
@@ -30,7 +32,7 @@ void shot_init(Shot *shot);
 
 /* One 60 Hz frame: GameObj1×2 (CompYToBeam), PlrFireOrDemo, PlayerShotHit (L_081F). */
 void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram,
-              int fire, GameScore *score);
+              int fire, GameScore *score, struct Game *game);
 
 /* Clear in-flight player shot when 2015 is not FF (DESC death clears shots). */
 void shot_cancel_for_player_hit(Shot *shot, uint8_t *vram);
