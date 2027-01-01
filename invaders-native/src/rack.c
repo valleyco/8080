@@ -159,6 +159,8 @@ static void cursor_next_alien(Rack *rack)
             rack->pos_l = pix_l;
             if (pix_l < RACK_INVASION_L) {
                 rack->invaded = 1;
+                rack->player_ok = 0;
+                rack->wait = 0;
                 return;
             }
             rack->row = row;

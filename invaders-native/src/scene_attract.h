@@ -39,4 +39,10 @@ void scene_attract_draw_shields(uint8_t *vram);
 /* True when idx lies in a CopyShields bunker blit (screen HL, 22×2 bytes). */
 int scene_shield_vram_contains(int idx);
 void scene_attract_draw_status(uint8_t *vram);
+
+/* ClearPlayField center window (ROM 0x2402, H < 0x40). */
+void scene_clear_playfield(uint8_t *vram);
+
+/* L_16C9 MessageGOver first 10 chars at HL 0x2D18. */
+void scene_draw_game_over(uint8_t *vram);
 void scene_one_alien_center(uint8_t *vram);

@@ -17,6 +17,11 @@ static const uint8_t MSG_SCORE_HEAD[28] = {
 /* MessageCredit at ROM; L_193C LXI H,0x3501 C=7. */
 static const uint8_t MSG_CREDIT[7] = {0x02, 0x11, 0x04, 0x03, 0x08, 0x13, 0x26};
 
+/* MessageGOver @ ROM; L_16C9 MVI C,0x0A. */
+static const uint8_t MSG_GAME_OVER[10] = {
+    0x06, 0x00, 0x0C, 0x04, 0x26, 0x0E, 0x15, 0x04, 0x11, 0x26,
+};
+
 static const Sprite *sprite_by_id(const char *want)
 {
     for (size_t i = 0; i < sprite_catalog_count; i++) {
@@ -72,6 +77,24 @@ static void draw_bottom_line(uint8_t *vram)
             vram[at] = 0x01;
         }
     }
+}
+
+void scene_clear_playfield(uint8_t *vram)
+{
+    /* ClearPlayField: fill 0x2402 .. H=0x3F with L in each 0x02..0x1B band. */
+    for (uint8_t h = 0x24; h < 0x40; h++) {
+        for (uint8_t l = 0x02; l < 0x1C; l++) {
+            int idx = vram_index_screen(h, l);
+            if (idx >= 0) {
+                vram[idx] = 0;
+            }
+        }
+    }
+}
+
+void scene_draw_game_over(uint8_t *vram)
+{
+    print_message(vram, 0x2D18, MSG_GAME_OVER, 10);
 }
 
 void scene_attract_draw_status(uint8_t *vram)

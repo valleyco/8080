@@ -122,6 +122,12 @@ static void finish_player_death(Player *player, uint8_t *vram)
 {
     /* RemoveShip: decrement stash, then respawn or stay dead. */
     erase_player_sprite(player, vram, player->rows);
+    if (player->invasion_death) {
+        player->lives = 0;
+        player->alive = 0x00;
+        player_draw_lives_hold(vram, player);
+        return;
+    }
     if (player->lives > 0) {
         player->lives--;
     }

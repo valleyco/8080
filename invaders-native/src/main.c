@@ -5,6 +5,7 @@
 #include "alien_shot.h"
 #include "display.h"
 #include "emu-keyboard.h"
+#include "game.h"
 #include "gtk_view.h"
 #include "keyboard.h"
 #include "player.h"
@@ -26,6 +27,7 @@ typedef struct {
     Shot *shot;
     GameScore *score;
     AlienShots *alien_shots;
+    Game *game;
     PortDevice *keyboard;
     KeyEvent key_handler;
 } Anim;
@@ -44,12 +46,15 @@ static void anim_tick(void *user)
     Anim *anim = user;
     /* ReadInputs for player 1 is IN 01. Bit 6 is right, bit 5 is left, bit 4 is shot. */
     int port1 = anim->keyboard->read[1](anim->keyboard);
-    player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
-    shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
-              anim->score);
-    rack_tick(anim->rack, anim->vram);
-    saucer_tick(anim->saucer, anim->rack, anim->vram);
-    alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
+    if (game_play_active(anim->game)) {
+        player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
+        shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
+                  anim->score);
+        rack_tick(anim->rack, anim->vram);
+        saucer_tick(anim->saucer, anim->rack, anim->vram);
+        alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
+    }
+    game_tick(anim->game, anim->player, anim->rack, anim->shot, anim->vram);
     vram_write_rgb(anim->vram, anim->landscape);
     /* Display only: same rotate and color bands as invaders/src/display.c. */
     display_compose_frame(anim->landscape, anim->portrait);
@@ -76,6 +81,7 @@ int main(int argc, char **argv)
     Shot shot;
     GameScore game_score;
     AlienShots alien_shots;
+    Game game;
     KeyEvent key_handler = NULL;
     PortDevice *keyboard = emu_keyboard_init(&key_handler);
 
@@ -87,6 +93,7 @@ int main(int argc, char **argv)
     shot_init(&shot);
     memset(&game_score, 0, sizeof game_score);
     alien_shots_init(&alien_shots);
+    game_init(&game);
     vram_write_rgb(vram, landscape);
 
     if (vram_lit_count(vram) <= 0) {
@@ -107,6 +114,7 @@ int main(int argc, char **argv)
         .shot = &shot,
         .score = &game_score,
         .alien_shots = &alien_shots,
+        .game = &game,
         .keyboard = keyboard,
         .key_handler = key_handler,
     };

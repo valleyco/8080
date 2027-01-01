@@ -10,6 +10,7 @@
 #include "render.h"
 #include "display.h"
 #include "font_rom.h"
+#include "game.h"
 #include "player.h"
 #include "rack.h"
 #include "saucer.h"
@@ -1591,6 +1592,77 @@ static void check_player_death_respawn(void)
     pass("check_player_death_respawn");
 }
 
+static int game_over_banner_lit(const uint8_t *vram)
+{
+    /* L_16C9 HL 0x2D18: first letter is 8 rows with stride 32 in VRAM. */
+    int idx = vram_index_screen(0x2D, 0x18);
+    if (idx < 0) {
+        return 0;
+    }
+    for (int row = 0; row < 8; row++) {
+        if (vram[idx + row * VRAM_STRIDE] != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void check_invasion_game_over(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+    Player player;
+    Shot shot;
+    Game game;
+
+    memset(vram, 0, sizeof vram);
+    rack_init(&rack);
+    player_init(&player);
+    shot_init(&shot);
+    game_init(&game);
+    scene_attract_draw_base(vram);
+    scene_attract_draw_player(vram);
+
+    rack.invaded = 1;
+    rack.player_ok = 1;
+
+    game_tick(&game, &player, &rack, &shot, vram);
+    if (rack.player_ok != 0) {
+        fail("check_invasion_game_over", "2068 player_ok should clear on invasion");
+        return;
+    }
+    if (player.die_timer == 0) {
+        fail("check_invasion_game_over", "invasion should start L_16E6 player death");
+        return;
+    }
+
+    while (player.die_timer > 0) {
+        player_tick(&player, vram, 0, 0);
+    }
+    game_tick(&game, &player, &rack, &shot, vram);
+    if (!game.over_active) {
+        fail("check_invasion_game_over", "expected L_16C9 game-over hold after death");
+        return;
+    }
+    if (!game_over_banner_lit(vram)) {
+        fail("check_invasion_game_over", "GAME OVER banner missing at 0x2D18");
+        return;
+    }
+    if (player.lives != 0) {
+        fail("check_invasion_game_over", "invasion should zero reserve stash for attract");
+        return;
+    }
+
+    game.over_timer = 1;
+    game_tick(&game, &player, &rack, &shot, vram);
+    if (game.mode != GAME_MODE_ATTRACT) {
+        fail("check_invasion_game_over", "20EF should return to attract after hold");
+        return;
+    }
+
+    pass("check_invasion_game_over");
+}
+
 static void check_demo_all(void)
 {
     if (sprite_catalog_count != 22 || FONT_GLYPH_COUNT != 64) {
@@ -1758,6 +1830,7 @@ int main(int argc, char **argv)
     check_alien_shot_kills_player();
     check_lives_hold_indicators();
     check_player_death_respawn();
+    check_invasion_game_over();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||

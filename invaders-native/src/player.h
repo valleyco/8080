@@ -18,6 +18,7 @@ typedef struct {
     uint8_t lives;    /* 21FF stash for player 1 in play slice */
     uint8_t die_timer; /* frames of DrawPlayerDie before RemoveShip / respawn */
     uint8_t die_toggle; /* 2015 bit0 while dying: PlrBlowupSprites frame */
+    uint8_t invasion_death; /* L_16E6: RemoveShip must not respawn before L_16C9 */
 } Player;
 
 #define PLAYER_ALIVE_OK 0xFF /* 2015 while the ship can move */
