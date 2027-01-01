@@ -4,6 +4,7 @@
 
 #include "rack.h"
 #include "render.h"
+#include "saucer.h"
 #include "scene_attract.h"
 #include "sprites.h"
 
@@ -140,6 +141,14 @@ static void erase_shot(const Shot *shot, uint8_t *vram)
     erase_shifted(vram, shot->pix_h, shot->pix_l, shot_sprite(shot), shot->rows);
 }
 
+static void advance_saucer_score_tab(Shot *shot)
+{
+    shot->saucer_scr_idx++;
+    if (shot->saucer_scr_idx >= 15) {
+        shot->saucer_scr_idx = 0;
+    }
+}
+
 /* EndOfBlowup: restore 1B25-1B2B, bump 208F, and set the next saucer start. */
 static void end_of_blowup(Shot *shot, Saucer *saucer, uint8_t *vram)
 {
@@ -151,6 +160,7 @@ static void end_of_blowup(Shot *shot, Saucer *saucer, uint8_t *vram)
     shot->rows = 0x01;
     shot->exploding = 0;
     shot->shot_count++;
+    advance_saucer_score_tab(shot);
     saucer_arm_next(saucer, shot->shot_count);
 }
 
@@ -238,7 +248,7 @@ static void shot_hit_other(Shot *shot, Rack *rack)
 }
 
 /* PlayerShotHit: miss at top, saucer band, rack grid, alien kill + explosion timer. */
-static void player_shot_hit(Shot *shot, Rack *rack, Saucer *saucer, uint8_t *vram)
+static void player_shot_hit(Shot *shot, Rack *rack, Saucer *saucer, uint8_t *vram, GameScore *score)
 {
     if (shot->status == 0x05) {
         return;
@@ -258,7 +268,7 @@ static void player_shot_hit(Shot *shot, Rack *rack, Saucer *saucer, uint8_t *vra
 
     /* L_1579: needs 2002; 2029 >= CE → 2085=1, L_1545 status 04 (not L_1530 blow-up). */
     if (yr >= 0xCE) {
-        saucer->hit = 1;
+        saucer_on_player_shot_hit(saucer, shot, score);
         erase_shot(shot, vram);
         shot->status = 0x04;
         rack_clear_hit_gate(rack);
@@ -342,7 +352,8 @@ void shot_cancel_for_player_hit(Shot *shot, uint8_t *vram)
     shot->shot_count = count;
 }
 
-void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram, int fire)
+void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram, int fire,
+              GameScore *score)
 {
     if (player->alive != PLAYER_ALIVE_OK) {
         shot_cancel_for_player_hit(shot, vram);
@@ -351,6 +362,6 @@ void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uin
     }
     game_obj1(shot, player, saucer, rack, vram);
     plr_fire(shot, player, fire);
-    player_shot_hit(shot, rack, saucer, vram);
+    player_shot_hit(shot, rack, saucer, vram, score);
     alien_explosion_tick(shot, rack, vram);
 }

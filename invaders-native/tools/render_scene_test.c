@@ -14,6 +14,7 @@
 #include "rack.h"
 #include "saucer.h"
 #include "scene_attract.h"
+#include "score.h"
 #include "shot.h"
 #include "scene_demo.h"
 #include "screen.h"
@@ -805,14 +806,14 @@ static void check_player_shot(void)
     }
 
     /* PlrFireOrDemo returns while the 2010/2011 player timer is still running. */
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x00) {
         fail("check_player_shot", "fire started a shot before the player timer reached 0");
         return;
     }
 
     ready_player(&player, vram);
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x01 || shot.fire_bounce != 0x01) {
         char buf[96];
         snprintf(buf, sizeof buf, "fire status=%02X bounce=%02X; PlrFireOrDemo sets 2025=1 and 202D=1",
@@ -822,7 +823,7 @@ static void check_player_shot(void)
     }
 
     /* Next GameObj1 visit: InitPlyShot INR status, 202A = 201B+8, DrawShiftedSprite. */
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x02 || shot.pix_h != (uint8_t)(player.pix_h + 8) || shot.pix_l != 0x28) {
         char buf[112];
         snprintf(buf, sizeof buf, "init status=%02X H=%02X L=%02X; InitPlyShot uses 201B+8 and keeps L 28",
@@ -837,7 +838,7 @@ static void check_player_shot(void)
 
     /* Hold fire: 202D stays set, so a second shot does not start. */
     uint8_t held_h = shot.pix_h;
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x02 || shot.pix_l != 0x2C || shot.pix_h != held_h) {
         char buf[112];
         snprintf(buf, sizeof buf, "move status=%02X L=%02X H=%02X; MovePlyShot adds 202C=04 to 2029",
@@ -858,7 +859,7 @@ static void check_player_shot(void)
     int missed = 0;
     for (int i = 0; i < 80; i++) {
         uint8_t before = shot.pix_l;
-        shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+        shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
         if (shot.status == 0x02 && shot.pix_l != (uint8_t)(before + 4)) {
             char buf[80];
             snprintf(buf, sizeof buf, "L %02X -> %02X; MovePlyShot adds 04", before, shot.pix_l);
@@ -879,7 +880,7 @@ static void check_player_shot(void)
 
     int reset = 0;
     for (int i = 0; i < 24; i++) {
-        shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+        shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
         if (shot.status == 0x00) {
             reset = 1;
             break;
@@ -893,13 +894,13 @@ static void check_player_shot(void)
         return;
     }
     /* Bounce is still set until the fire key is released. */
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x00) {
         fail("check_player_shot", "held fire restarted a shot before 202D cleared");
         return;
     }
-    shot_tick(&shot, &player, &saucer, &rack, vram, 0);
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 0, NULL);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x01) {
         fail("check_player_shot", "release then press must set 2025=1 again");
         return;
@@ -937,8 +938,8 @@ static void check_player_shot_hits_alien(void)
     shot_init(&shot);
   /* Default player H 30 → shot 202A = 38, bottom-row alien column 0 at H 38. */
     ready_player(&player, vram);
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x02) {
         fail("check_player_shot_hits_alien", "expected moving shot status 02 after fire");
         return;
@@ -946,7 +947,7 @@ static void check_player_shot_hits_alien(void)
 
     int killed = 0;
     for (int i = 0; i < 48 && shot.status == 0x02; i++) {
-        shot_tick(&shot, &player, &saucer, &rack, vram, 0);
+        shot_tick(&shot, &player, &saucer, &rack, vram, 0, NULL);
         if (rack_live_count(&rack) < before) {
             killed = 1;
             break;
@@ -1024,15 +1025,15 @@ static void check_player_shot_hits_shield(void)
     ready_player(&player, vram);
     /* Bunker 0 ConvToScr column: shot 202A = 201B+8 → HL 0x4030 (screen 0x2806). */
     player.pix_h = 0x38;
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x02) {
         fail("check_player_shot_hits_shield", "expected moving shot after fire");
         return;
     }
 
     for (int i = 0; i < 64 && shot.status == 0x02; i++) {
-        shot_tick(&shot, &player, &saucer, &rack, vram, 0);
+        shot_tick(&shot, &player, &saucer, &rack, vram, 0, NULL);
     }
     if (shot.status != 0x03) {
         char buf[96];
@@ -1057,6 +1058,20 @@ static void check_player_shot_hits_shield(void)
     pass("check_player_shot_hits_shield");
 }
 
+static int saucer_explode_vram_matches(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
+{
+    int base = vram_index_pixel(pix_h, pix_l);
+    if (base < 0) {
+        return 0;
+    }
+    for (int row = 0; row < 24; row++) {
+        if (vram[base + row * VRAM_STRIDE] != spr_ufo_explode_data[row]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void check_player_shot_hits_saucer(void)
 {
     uint8_t vram[VRAM_SIZE];
@@ -1064,6 +1079,7 @@ static void check_player_shot_hits_saucer(void)
     Player player;
     Saucer saucer;
     Shot shot;
+    GameScore score;
 
     vram_clear(vram);
     scene_attract_draw_base(vram);
@@ -1071,6 +1087,7 @@ static void check_player_shot_hits_saucer(void)
     player_init(&player);
     saucer_init(&saucer);
     shot_init(&shot);
+    memset(&score, 0, sizeof score);
     ready_player(&player, vram);
 
     /* UFO on screen at mirror defaults; rack gate simulates MovePlyShot overlap (2002). */
@@ -1100,7 +1117,7 @@ static void check_player_shot_hits_saucer(void)
     }
 
     /* MovePlyShot adds 4 → L>=CE; PlayerShotHit → L_1579 */
-    shot_tick(&shot, &player, &saucer, &rack, vram, 0);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 0, &score);
     if (shot.status != 0x04) {
         char buf[96];
         snprintf(buf, sizeof buf, "status=%02X L=%02X; want 04 after saucer band", shot.status, shot.pix_l);
@@ -1111,12 +1128,48 @@ static void check_player_shot_hits_saucer(void)
         fail("check_player_shot_hits_saucer", "2085 saucer hit flag not set");
         return;
     }
+    if (score.p1 != saucer_score_points_for_index(0)) {
+        char buf[96];
+        snprintf(buf, sizeof buf, "score=%u want %u", (unsigned)score.p1,
+                 (unsigned)saucer_score_points_for_index(0));
+        fail("check_player_shot_hits_saucer", buf);
+        return;
+    }
     if (rack.alien_exploding) {
         fail("check_player_shot_hits_saucer", "2002 gate should clear after L_154A");
         return;
     }
     if (shot_bolt_lit(vram, shot.pix_h, shot.pix_l)) {
         fail("check_player_shot_hits_saucer", "player shot should be erased in saucer band");
+        return;
+    }
+
+    uint8_t saver_h = saucer.pix_h;
+    uint8_t saver_l = saucer.pix_l;
+    saucer_tick(&saucer, &rack, vram);
+    if (!saucer_explode_vram_matches(vram, saver_h, saver_l)) {
+        fail("check_player_shot_hits_saucer", "SpriteSaucerExp should appear after hit");
+        return;
+    }
+    for (int i = 0; i < 40 && saucer.on_screen; i++) {
+        saucer_tick(&saucer, &rack, vram);
+    }
+    if (saucer.on_screen || saucer.hit) {
+        fail("check_player_shot_hits_saucer", "UFO slot should clear after explode timer");
+        return;
+    }
+    if (!saucer_vram_clear(vram, saver_h, saver_l)) {
+        fail("check_player_shot_hits_saucer", "UFO VRAM should be empty after explode");
+        return;
+    }
+
+    shot_tick(&shot, &player, &saucer, &rack, vram, 0, &score);
+    if (shot.status != 0x00) {
+        fail("check_player_shot_hits_saucer", "status 04 should EndOfBlowup to idle");
+        return;
+    }
+    if (shot.saucer_scr_idx != 1) {
+        fail("check_player_shot_hits_saucer", "208D should advance after EndOfBlowup");
         return;
     }
 
@@ -1378,8 +1431,8 @@ static void check_player_death_respawn(void)
     saucer_init(&saucer);
     rack_init(&rack);
     shot_init(&shot);
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
-    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
     if (shot.status != 0x02) {
         fail("check_player_death_respawn", "expected in-flight shot before player hit");
         return;
@@ -1397,7 +1450,7 @@ static void check_player_death_respawn(void)
     }
 
     for (int i = 0; i < PLAYER_DEATH_TICKS; i++) {
-        shot_tick(&shot, &player, &saucer, &rack, vram, 0);
+        shot_tick(&shot, &player, &saucer, &rack, vram, 0, NULL);
         player_tick(&player, vram, 0, 0);
     }
     if (shot.status != 0x00) {
@@ -1662,9 +1715,9 @@ int main(int argc, char **argv)
         saucer_init(&saucer);
         shot_init(&shot);
         ready_player(&player, vram);
-        shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+        shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
         for (int i = 0; i < 8; i++) {
-            shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+            shot_tick(&shot, &player, &saucer, &rack, vram, 1, NULL);
         }
         vram_write_rgb(vram, land);
         char path[512];

@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "rack.h"
+#include "score.h"
 #include "screen.h"
 
 /* ROM mirror 1B80: sprite 1D64, pix L D0, pix H 29, 18 rows, delta 02, timer 0600. */
@@ -12,6 +13,7 @@ typedef struct {
     uint8_t start;       /* 2083 */
     uint8_t on_screen;   /* 2084 */
     uint8_t hit;         /* 2085 */
+    uint8_t blow_timer;  /* 2099 countdown while SpriteSaucerExp runs */
     uint8_t pix_l;       /* 2089 */
     uint8_t pix_h;       /* 208A */
     uint8_t rows;        /* 208B */
@@ -33,3 +35,5 @@ void saucer_game_obj4(Saucer *saucer, const Rack *rack, uint8_t *vram, uint8_t b
                       uint8_t shot_sync, uint8_t squiggly);
 
 void saucer_time(Saucer *saucer, const Rack *rack);
+
+uint32_t saucer_score_points_for_index(uint8_t idx);

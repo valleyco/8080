@@ -3,7 +3,30 @@
 #include <string.h>
 
 #include "render.h"
+#include "shot.h"
 #include "sprites.h"
+
+/* SaucerScrTab at ROM 1D54; EndOfBlowup wraps after 15 entries (16th unused). */
+static const uint8_t SAUCER_SCR_TAB[16] = {
+    0x10, 0x05, 0x05, 0x10, 0x15, 0x10, 0x10, 0x05,
+    0x30, 0x10, 0x10, 0x10, 0x05, 0x15, 0x10, 0x05,
+};
+
+#define SAUCER_SCR_TAB_USED 15
+#define SAUCER_HIT_BLOW_TICKS 0x1F
+
+uint32_t saucer_score_points_for_index(uint8_t idx)
+{
+    uint8_t entry = SAUCER_SCR_TAB[idx % SAUCER_SCR_TAB_USED];
+    return (uint32_t)entry * 10u;
+}
+
+void saucer_on_player_shot_hit(Saucer *saucer, const Shot *shot, GameScore *score)
+{
+    saucer->hit = 1;
+    saucer->blow_timer = SAUCER_HIT_BLOW_TICKS;
+    game_score_add(score, saucer_score_points_for_index(shot->saucer_scr_idx));
+}
 
 /* DrawSimpSprite at ReadDesc(2087): one byte per row, B = 208B. */
 static void draw_saucer(const Saucer *saucer, uint8_t *vram)
@@ -16,6 +39,15 @@ static void draw_saucer(const Saucer *saucer, uint8_t *vram)
 }
 
 /* ClearSmallSprite: B rows, one zero byte, stride 32. */
+static void draw_saucer_explode(const Saucer *saucer, uint8_t *vram)
+{
+    int idx = vram_index_pixel(saucer->pix_h, saucer->pix_l);
+    if (idx < 0) {
+        return;
+    }
+    vram_blit_simple(vram, (uint16_t)(VRAM_BASE + idx), spr_ufo_explode_data, saucer->rows, 1, 0);
+}
+
 static void erase_saucer(const Saucer *saucer, uint8_t *vram)
 {
     int idx = vram_index_pixel(saucer->pix_h, saucer->pix_l);
@@ -52,10 +84,29 @@ static void reset_saucer_slot(Saucer *saucer)
     saucer->start = 0;
     saucer->on_screen = 0;
     saucer->hit = 0;
+    saucer->blow_timer = 0;
     saucer->pix_l = 0xD0;
     saucer->pix_h = 0x29;
     saucer->rows = 0x18;
     saucer->delta_h = 0x02;
+}
+
+static void saucer_hit_explode_tick(Saucer *saucer, uint8_t *vram)
+{
+    if (!saucer->on_screen || !saucer->hit) {
+        return;
+    }
+    erase_saucer(saucer, vram);
+    if (saucer->blow_timer == 0) {
+        reset_saucer_slot(saucer);
+        return;
+    }
+    draw_saucer_explode(saucer, vram);
+    saucer->blow_timer--;
+    if (saucer->blow_timer == 0) {
+        erase_saucer(saucer, vram);
+        reset_saucer_slot(saucer);
+    }
 }
 
 /* GameObj4 saucer path. Squiggly stays idle while 2056 is 0. */
@@ -143,6 +194,15 @@ void saucer_time(Saucer *saucer, const Rack *rack)
 
 void saucer_tick(Saucer *saucer, const Rack *rack, uint8_t *vram)
 {
+    if (saucer->hit && saucer->on_screen) {
+        saucer_hit_explode_tick(saucer, vram);
+        visit_obj2(saucer);
+        saucer->shot_sync = saucer->obj2_timer;
+        visit_obj2(saucer);
+        time_to_saucer(saucer, rack);
+        return;
+    }
+
     /* ScanLine96: beam flag 0, objects from 2020, then the object-2 timer visit. */
     game_obj4(saucer, rack, vram, 0x00);
     visit_obj2(saucer);

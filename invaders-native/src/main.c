@@ -13,6 +13,7 @@
 #include "saucer.h"
 #include "scene_attract.h"
 #include "screen.h"
+#include "score.h"
 #include "shot.h"
 
 typedef struct {
@@ -23,6 +24,7 @@ typedef struct {
     Saucer *saucer;
     Player *player;
     Shot *shot;
+    GameScore *score;
     AlienShots *alien_shots;
     PortDevice *keyboard;
     KeyEvent key_handler;
@@ -44,7 +46,9 @@ static void anim_tick(void *user)
     int port1 = anim->keyboard->read[1](anim->keyboard);
     rack_tick(anim->rack, anim->vram);
     player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
-    shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0);
+    shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
+              anim->score);
+    saucer_tick(anim->saucer, anim->rack, anim->vram);
     alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
     vram_write_rgb(anim->vram, anim->landscape);
     /* Display only: same rotate and color bands as invaders/src/display.c. */
@@ -70,6 +74,7 @@ int main(int argc, char **argv)
     Saucer saucer;
     Player player;
     Shot shot;
+    GameScore game_score;
     AlienShots alien_shots;
     KeyEvent key_handler = NULL;
     PortDevice *keyboard = emu_keyboard_init(&key_handler);
@@ -80,6 +85,7 @@ int main(int argc, char **argv)
     player_init(&player);
     player_draw_lives_hold(vram, &player);
     shot_init(&shot);
+    memset(&game_score, 0, sizeof game_score);
     alien_shots_init(&alien_shots);
     vram_write_rgb(vram, landscape);
 
@@ -99,6 +105,7 @@ int main(int argc, char **argv)
         .saucer = &saucer,
         .player = &player,
         .shot = &shot,
+        .score = &game_score,
         .alien_shots = &alien_shots,
         .keyboard = keyboard,
         .key_handler = key_handler,
