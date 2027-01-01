@@ -12,10 +12,10 @@
 #include "font_rom.h"
 #include "game.h"
 #include "player.h"
+#include "score.h"
 #include "rack.h"
 #include "saucer.h"
 #include "scene_attract.h"
-#include "score.h"
 #include "shot.h"
 #include "scene_demo.h"
 #include "screen.h"
@@ -1625,6 +1625,17 @@ static void check_player_death_respawn(void)
     pass("check_player_death_respawn");
 }
 
+static void fill_game_boot(GameBoot *boot, uint8_t *vram, Player *player, Rack *rack, Shot *shot)
+{
+    boot->vram = vram;
+    boot->player = player;
+    boot->rack = rack;
+    boot->shot = shot;
+    boot->saucer = NULL;
+    boot->alien_shots = NULL;
+    boot->score = NULL;
+}
+
 static int game_over_banner_lit(const uint8_t *vram)
 {
     /* L_16C9 HL 0x2D18: first letter is 8 rows with stride 32 in VRAM. */
@@ -1647,19 +1658,22 @@ static void check_invasion_game_over(void)
     Player player;
     Shot shot;
     Game game;
+    GameBoot boot;
 
     memset(vram, 0, sizeof vram);
     rack_init(&rack);
     player_init(&player);
     shot_init(&shot);
     game_init(&game);
+    game.mode = GAME_MODE_PLAY;
+    fill_game_boot(&boot, vram, &player, &rack, &shot);
     scene_attract_draw_base(vram);
     scene_attract_draw_player(vram);
 
     rack.invaded = 1;
     rack.player_ok = 1;
 
-    game_tick(&game, &player, &rack, &shot, vram);
+    game_tick(&game, &boot, &shot);
     if (rack.player_ok != 0) {
         fail("check_invasion_game_over", "2068 player_ok should clear on invasion");
         return;
@@ -1672,7 +1686,7 @@ static void check_invasion_game_over(void)
     while (player.die_timer > 0) {
         player_tick(&player, vram, 0, 0);
     }
-    game_tick(&game, &player, &rack, &shot, vram);
+    game_tick(&game, &boot, &shot);
     if (!game.over_active) {
         fail("check_invasion_game_over", "expected L_16C9 game-over hold after death");
         return;
@@ -1687,7 +1701,7 @@ static void check_invasion_game_over(void)
     }
 
     game.over_timer = 1;
-    game_tick(&game, &player, &rack, &shot, vram);
+    game_tick(&game, &boot, &shot);
     if (game.mode != GAME_MODE_ATTRACT) {
         fail("check_invasion_game_over", "20EF should return to attract after hold");
         return;
@@ -1703,12 +1717,15 @@ static void check_lives_game_over(void)
     Player player;
     Shot shot;
     Game game;
+    GameBoot boot;
 
     memset(vram, 0, sizeof vram);
     rack_init(&rack);
     player_init(&player);
     shot_init(&shot);
     game_init(&game);
+    game.mode = GAME_MODE_PLAY;
+    fill_game_boot(&boot, vram, &player, &rack, &shot);
     scene_attract_draw_base(vram);
     scene_attract_draw_player(vram);
 
@@ -1722,7 +1739,7 @@ static void check_lives_game_over(void)
         return;
     }
 
-    game_tick(&game, &player, &rack, &shot, vram);
+    game_tick(&game, &boot, &shot);
     if (!game.over_active || !game_over_banner_lit(vram)) {
         fail("check_lives_game_over", "expected L_16C9 after last ship");
         return;
@@ -1733,13 +1750,70 @@ static void check_lives_game_over(void)
     }
 
     game.over_timer = 1;
-    game_tick(&game, &player, &rack, &shot, vram);
+    game_tick(&game, &boot, &shot);
     if (game.mode != GAME_MODE_ATTRACT) {
         fail("check_lives_game_over", "20EF should return to attract after hold");
         return;
     }
 
     pass("check_lives_game_over");
+}
+
+static void check_attract_credit_start(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+    Player player;
+    Shot shot;
+    Saucer saucer;
+    AlienShots alien_shots;
+    GameScore score;
+    Game game;
+    GameBoot boot;
+
+    vram_clear(vram);
+    game_init(&game);
+    rack_init(&rack);
+    player_init(&player);
+    shot_init(&shot);
+    saucer_init(&saucer);
+    alien_shots_init(&alien_shots);
+    memset(&score, 0, sizeof score);
+    boot = (GameBoot){
+        .player = &player,
+        .rack = &rack,
+        .saucer = &saucer,
+        .shot = &shot,
+        .alien_shots = &alien_shots,
+        .score = &score,
+        .vram = vram,
+    };
+
+    game_add_credit(&game, &boot);
+    if (game.credits != 0x01) {
+        fail("check_attract_credit_start", "coin should leave one credit in 20EB");
+        return;
+    }
+
+    game_start_new_game(&game, &boot, 0);
+    if (game.mode != GAME_MODE_PLAY || game.credits != 0x00 || game.two_players != 0) {
+        fail("check_attract_credit_start", "1P start should consume credit and enter play");
+        return;
+    }
+    if (rack.live_count != 55) {
+        fail("check_attract_credit_start", "NewGame should InitRack with 55 aliens");
+        return;
+    }
+
+    game_init(&game);
+    game.credits = 0x02;
+    game_start_new_game(&game, &boot, 1);
+    if (game.two_players != 1 || game.credits != 0x01) {
+        fail("check_attract_credit_start", "2P start should set 20CE and leave one credit");
+        return;
+    }
+
+    pass("check_attract_credit_start");
 }
 
 static void check_demo_all(void)
@@ -1912,6 +1986,7 @@ int main(int argc, char **argv)
     check_player_death_respawn();
     check_invasion_game_over();
     check_lives_game_over();
+    check_attract_credit_start();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||

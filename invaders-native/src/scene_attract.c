@@ -22,6 +22,19 @@ static const uint8_t MSG_GAME_OVER[10] = {
     0x06, 0x00, 0x0C, 0x04, 0x26, 0x0E, 0x15, 0x04, 0x11, 0x26,
 };
 
+static const uint8_t MSG_PUSH[4] = {0x0F, 0x14, 0x12, 0x07};
+
+/* WaitForStart LXI H,0x2810 MVI C,0x14. */
+static const uint8_t MSG_1PLAYER_ONLY[20] = {
+    0x0E, 0x0D, 0x0B, 0x18, 0x26, 0x1B, 0x0F, 0x0B, 0x00, 0x18, 0x04, 0x11, 0x26, 0x26, 0x01, 0x14,
+    0x13, 0x13, 0x0E, 0x0D,
+};
+
+static const uint8_t MSG_1_OR_2_PLAYERS[20] = {
+    0x1B, 0x26, 0x0E, 0x11, 0x26, 0x1C, 0x0F, 0x0B, 0x00, 0x18, 0x04, 0x11, 0x12, 0x26, 0x01, 0x14,
+    0x13, 0x13, 0x0E, 0x0D,
+};
+
 static const Sprite *sprite_by_id(const char *want)
 {
     for (size_t i = 0; i < sprite_catalog_count; i++) {
@@ -64,7 +77,7 @@ static void draw_score_0000(uint8_t *vram, uint16_t screen_hl)
     draw_hex_byte(vram, &hl, 0x00);
 }
 
-static void draw_bottom_line(uint8_t *vram)
+void scene_attract_draw_bottom_line(uint8_t *vram)
 {
     /* DrawBottomLine: A=0x01, B=0xE0, HL=0x2402, L_14CC writes A down the column. */
     int idx = vram_index_screen(0x24, 0x02);
@@ -97,19 +110,38 @@ void scene_draw_game_over(uint8_t *vram)
     print_message(vram, 0x2D18, MSG_GAME_OVER, 10);
 }
 
+void scene_attract_draw_credit_count(uint8_t *vram, uint8_t credits_bcd)
+{
+    uint16_t credit_hl = 0x3C01;
+    draw_hex_byte(vram, &credit_hl, credits_bcd);
+}
+
 void scene_attract_draw_status(uint8_t *vram)
+{
+    scene_attract_draw_status_credits(vram, 0x00);
+}
+
+void scene_attract_draw_status_credits(uint8_t *vram, uint8_t credits_bcd)
 {
     /* DrawStatus: header + three scores + CREDIT + count. Landscape only. */
     print_message(vram, 0x241E, MSG_SCORE_HEAD, 28);
-    /* Mirror 1BF4: hi 0x2F1C, P1 0x271C, P2 0x391C. Scores start at 0000. */
     draw_score_0000(vram, 0x271C);
     draw_score_0000(vram, 0x391C);
     draw_score_0000(vram, 0x2F1C);
     print_message(vram, 0x3501, MSG_CREDIT, 7);
-    uint16_t credit_hl = 0x3C01;
-    draw_hex_byte(vram, &credit_hl, 0x00); /* 20EB is outside the 0xC0 RAM mirror */
-    /* DrawNumShips after P1 stash 21FF=03 → two reserve icons at 0x2701. */
+    scene_attract_draw_credit_count(vram, credits_bcd);
     player_draw_lives_hold_count(vram, PLAYER_LIVES_DEFAULT - 1);
+}
+
+void scene_attract_draw_wait_start(uint8_t *vram, uint8_t credits_bcd)
+{
+    scene_clear_playfield(vram);
+    print_message(vram, 0x3013, MSG_PUSH, 4);
+    if (credits_bcd <= 0x01) {
+        print_message(vram, 0x2810, MSG_1PLAYER_ONLY, 20);
+    } else {
+        print_message(vram, 0x2810, MSG_1_OR_2_PLAYERS, 20);
+    }
 }
 
 void scene_attract_draw_player(uint8_t *vram)
@@ -177,7 +209,7 @@ void scene_attract_draw_base(uint8_t *vram)
     /* Status, ground line, bunkers, and player. Aliens are painted by DrawAlien. */
     vram_clear(vram);
     scene_attract_draw_status(vram);
-    draw_bottom_line(vram);
+    scene_attract_draw_bottom_line(vram);
     scene_attract_draw_shields(vram);
     scene_attract_draw_player(vram);
 }

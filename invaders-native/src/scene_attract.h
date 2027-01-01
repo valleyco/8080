@@ -36,9 +36,15 @@ void scene_attract_draw_base(uint8_t *vram);
 void scene_attract_draw_player(uint8_t *vram);
 void scene_attract_draw_rack(uint8_t *vram);
 void scene_attract_draw_shields(uint8_t *vram);
+void scene_attract_draw_bottom_line(uint8_t *vram);
 /* True when idx lies in a CopyShields bunker blit (screen HL, 22×2 bytes). */
 int scene_shield_vram_contains(int idx);
 void scene_attract_draw_status(uint8_t *vram);
+void scene_attract_draw_status_credits(uint8_t *vram, uint8_t credits_bcd);
+void scene_attract_draw_credit_count(uint8_t *vram, uint8_t credits_bcd);
+
+/* WaitForStart after ClearPlayField: PUSH at 3013, player prompt at 2810. */
+void scene_attract_draw_wait_start(uint8_t *vram, uint8_t credits_bcd);
 
 /* ClearPlayField center window (ROM 0x2402, H < 0x40). */
 void scene_clear_playfield(uint8_t *vram);

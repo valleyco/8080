@@ -30,6 +30,7 @@ typedef struct {
     Game *game;
     PortDevice *keyboard;
     KeyEvent key_handler;
+    int port1_prev;
 } Anim;
 
 static void on_key(void *user, int keyval, int pressed)
@@ -44,8 +45,21 @@ static void on_key(void *user, int keyval, int pressed)
 static void anim_tick(void *user)
 {
     Anim *anim = user;
-    /* ReadInputs for player 1 is IN 01. Bit 6 is right, bit 5 is left, bit 4 is shot. */
+    GameBoot boot = {
+        .player = anim->player,
+        .rack = anim->rack,
+        .saucer = anim->saucer,
+        .shot = anim->shot,
+        .alien_shots = anim->alien_shots,
+        .score = anim->score,
+        .vram = anim->vram,
+    };
     int port1 = anim->keyboard->read[1](anim->keyboard);
+
+    if (game_attract_active(anim->game)) {
+        game_attract_input(anim->game, &boot, port1, anim->port1_prev);
+    }
+
     if (game_play_active(anim->game)) {
         player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
         shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
@@ -54,9 +68,11 @@ static void anim_tick(void *user)
         alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
         saucer_tick(anim->saucer, anim->rack, anim->vram);
     }
-    game_tick(anim->game, anim->player, anim->rack, anim->shot, anim->vram);
+
+    game_tick(anim->game, &boot, anim->shot);
+    anim->port1_prev = port1;
+
     vram_write_rgb(anim->vram, anim->landscape);
-    /* Display only: same rotate and color bands as invaders/src/display.c. */
     display_compose_frame(anim->landscape, anim->portrait);
 }
 
@@ -85,17 +101,16 @@ int main(int argc, char **argv)
     KeyEvent key_handler = NULL;
     PortDevice *keyboard = emu_keyboard_init(&key_handler);
 
+    game_init(&game);
     scene_attract_draw_base(vram);
     rack_init(&rack);
     saucer_init(&saucer);
     player_init(&player);
-    player_draw_lives_hold(vram, &player);
     shot_init(&shot);
     memset(&game_score, 0, sizeof game_score);
     alien_shots_init(&alien_shots);
-    game_init(&game);
-    vram_write_rgb(vram, landscape);
 
+    vram_write_rgb(vram, landscape);
     if (vram_lit_count(vram) <= 0) {
         fprintf(stderr, "playfield drew no lit pixels\n");
         keyboard->dispose(keyboard);
@@ -117,6 +132,7 @@ int main(int argc, char **argv)
         .game = &game,
         .keyboard = keyboard,
         .key_handler = key_handler,
+        .port1_prev = 0,
     };
     char *gtk_argv[] = { argv[0], NULL };
     int status = gtk_view_show(1, gtk_argv, portrait, PORTRAIT_WIDTH, PORTRAIT_HEIGHT, 2,
