@@ -325,6 +325,67 @@ static int alien_slot_lit(const uint8_t *vram, uint8_t pix_h, uint8_t pix_l)
     return slot_lit;
 }
 
+static void check_rack_wait_draw(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Rack rack;
+
+    playfield_background(vram);
+    rack_init(&rack);
+    rack_cursor_next(&rack);
+    if (rack.index != 0 || rack.wait != 1) {
+        fail("check_rack_wait_draw", "cursor must not advance while waitOnDraw is set at boot");
+        return;
+    }
+
+    rack_draw_alien(&rack, vram);
+    if (rack.wait != 0) {
+        fail("check_rack_wait_draw", "DrawAlien clears 2000 after painting index 0");
+        return;
+    }
+
+    rack.wait = 1;
+    rack.index = 5;
+    rack_cursor_next(&rack);
+    rack_cursor_next(&rack);
+    if (rack.index != 5) {
+        fail("check_rack_wait_draw", "waitOnDraw blocks CursorNextAlien");
+        return;
+    }
+
+    rack.explode_timer = 0x10;
+    rack.explode_pix_h = 0x38;
+    rack.explode_pix_l = 0x78;
+    rack.wait = 1;
+    rack.alien_exploding = 1;
+    for (int i = 0; i < 15; i++) {
+        if (rack_draw_alien(&rack, vram)) {
+            fail("check_rack_wait_draw", "AExplodeTime must not finish before 16 DrawAlien visits");
+            return;
+        }
+        if (rack.wait == 0) {
+            fail("check_rack_wait_draw", "expAlienTimer RNZ must leave waitOnDraw set");
+            return;
+        }
+    }
+    if (!rack_draw_alien(&rack, vram) || rack.explode_timer != 0 || rack.alien_exploding != 0) {
+        fail("check_rack_wait_draw", "16th AExplodeTime should erase and clear 2002");
+        return;
+    }
+
+    rack_init(&rack);
+    rack.wait = 1;
+    rack.index = 0;
+    rack.alive[0] = 0;
+    rack_draw_alien(&rack, vram);
+    if (rack.wait != 0) {
+        fail("check_rack_wait_draw", "dead alien at cursor still clears waitOnDraw (L_0136)");
+        return;
+    }
+
+    pass("check_rack_wait_draw");
+}
+
 static void check_alien_march(void)
 {
     uint8_t vram[VRAM_SIZE];
@@ -837,6 +898,17 @@ static void check_player_move(void)
     player_tick(&player, vram, 1, 1);
     if (player.pix_h != 0x41) {
         fail("check_player_move", "right and left together must take MovePlayerRight");
+        return;
+    }
+
+    /* ROM does not reload 2010/2011 after MovePlayerRight; timer stays 0. */
+    player.timer_lo = 0;
+    player.timer_hi = 0;
+    player.pix_h = 0x50;
+    player_tick(&player, vram, 1, 0);
+    player_tick(&player, vram, 1, 0);
+    if (player.pix_h != 0x52) {
+        fail("check_player_move", "second step should not wait on 2010/2011 again");
         return;
     }
 
@@ -2013,6 +2085,7 @@ int main(int argc, char **argv)
     check_rack_bunkers_aliens();
     check_font_glyphs();
     check_demo_all();
+    check_rack_wait_draw();
     check_alien_march();
     check_rack_bump_one_alien();
     check_rack_pix_h_bound();

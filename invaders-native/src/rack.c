@@ -119,9 +119,19 @@ static int move_ref_alien(Rack *rack, uint8_t *d)
     return 1;
 }
 
-/* DrawAlien: paint the current index if it is alive, then clear waitOnDraw. */
-static void draw_alien(Rack *rack, uint8_t *vram)
+/* AExplodeTime: DCR 2003; RNZ without clearing 2000. Timer 0 → erase 2064, L_154A clears 2002. */
+static int draw_alien(Rack *rack, uint8_t *vram)
 {
+    if (rack->explode_timer > 0) {
+        rack->explode_timer--;
+        if (rack->explode_timer > 0) {
+            return 0;
+        }
+        rack_erase_explosion_sprite(rack, vram);
+        rack->alien_exploding = 0;
+        return 1;
+    }
+
     if (rack->alive[rack->index] == 1) {
         const Sprite *spr = alien_sprite_for_row(rack->row, rack->frame);
         if (spr) {
@@ -132,10 +142,11 @@ static void draw_alien(Rack *rack, uint8_t *vram)
         }
     }
     rack->wait = 0;
+    return 0;
 }
 
 /* CursorNextAlien: skip dead slots, wrap at 0x37, store the next live HL. */
-static void cursor_next_alien(Rack *rack)
+void rack_cursor_next(Rack *rack)
 {
     if (!rack->player_ok || rack->wait) {
         return;
@@ -218,12 +229,18 @@ void rack_init(Rack *rack)
     count_aliens(rack);
 }
 
-void rack_tick(Rack *rack, uint8_t *vram)
+int rack_draw_alien(Rack *rack, uint8_t *vram)
 {
-    /* One 1/60 s frame: mid-screen cursor, vblank draw, then bump. */
-    cursor_next_alien(rack);
-    draw_alien(rack, vram);
+    return draw_alien(rack, vram);
+}
+
+int rack_tick(Rack *rack, uint8_t *vram)
+{
+    /* One 1/60 s frame: ScanLine96 cursor, ScanLine224 DrawAlien (game-core §1). */
+    rack_cursor_next(rack);
+    int explosion_done = draw_alien(rack, vram);
     count_aliens(rack);
+    return explosion_done;
 }
 
 void rack_remove_row(Rack *rack, uint8_t *vram, int row)

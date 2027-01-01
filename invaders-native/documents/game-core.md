@@ -278,10 +278,10 @@ Still open: `RememberShields` / `0x2142` buffers, full two-player **`L_1671`** i
 | VRAM draw, rotation, harness | **OK** | `render.c`, `render-scene-test` |
 | Player `LHLD 0x201A` | **OK** | `vram_blit_shifted(201B, 201A)`; shifter = **`201A & 7`** (`CnvtPixNumber`); `201D` cocktail only |
 | Rack ref `0x2009`/`0x200A` | **OK** | `ref_2009`/`ref_200a` + `playfield_alien_pixel_at` matches `GetAlienCoords` |
-| Rack cursor / `MoveRefAlien` | **Partial** | Wrap at 55; no `waitOnDraw`, no skip-dead loop in one tick, no draw-one-alien |
+| Rack cursor / `MoveRefAlien` | **OK** | `rack_cursor_next` / `rack_draw_alien` per 60 Hz frame; `waitOnDraw`; skip-dead; `AExplodeTime` stalls `2000`; harness `check_alien_march`, `check_rack_wait_draw` |
 | Fleet sound delay table | **Wrong place** | Removed from cursor; **not** implemented as `TimeFleetSound` stub yet |
 | `RackBump` / `PlyrShotAndBump` | **OK** | `rack_bump` (L_15C5 probes); called after `PlayerShotHit` in `shot_tick`; `check_rack_bump_one_alien`, march in `check_alien_march` |
-| `RunGameObjs` timers | **Missing** | Player moves every tick while held (ROM object timers) |
+| `RunGameObjs` timers | **Partial** | `player_tick`: `2010`/`2011` countdown (`check_player_move`); `shot_tick`: `GameObj1`×2 + `CompYToBeam` on `202A`; alien objs in `alien_shots_tick`; no unified `RunGameObjs` walker |
 | `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`, saucer band + **`SaucerScrTab`** + explode (`L_1579` / `CE`) |
 | Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
 | Invasion `CPI 0x28` | **Partial** | `rack` flag + `game_tick` death / `L_16C9` banner / attract; no `L_16E6` spin |

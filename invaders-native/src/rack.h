@@ -39,8 +39,14 @@ typedef struct {
 
 void rack_init(Rack *rack);
 
-/* One video frame, 1/60 s: CursorNextAlien, DrawAlien, CountAliens. */
-void rack_tick(Rack *rack, uint8_t *vram);
+/* ScanLine96: advance cursor when waitOnDraw is clear (exported for harness). */
+void rack_cursor_next(Rack *rack);
+
+/* ScanLine224 DrawAlien; returns 1 when expAlienTimer finished (L_1545). */
+int rack_draw_alien(Rack *rack, uint8_t *vram);
+
+/* One 1/60 s: cursor_next, draw_alien, CountAliens. */
+int rack_tick(Rack *rack, uint8_t *vram);
 
 /* PlyrShotAndBump: probe edge columns 0x3EA4 / 0x2524 (L_15C5), set 2007/2008/200D. */
 void rack_bump(Rack *rack, const uint8_t *vram);

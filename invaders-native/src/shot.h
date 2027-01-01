@@ -28,7 +28,7 @@ void saucer_on_player_shot_hit(Saucer *saucer, const Shot *shot, GameScore *scor
 
 void shot_init(Shot *shot);
 
-/* One 60 Hz visit: GameObj1, PlrFireOrDemo, then PlayerShotHit miss at L>=D8. */
+/* One 60 Hz frame: GameObj1×2 (CompYToBeam), PlrFireOrDemo, PlayerShotHit (L_081F). */
 void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram,
               int fire, GameScore *score);
 

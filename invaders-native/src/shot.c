@@ -144,9 +144,19 @@ static void end_of_blowup(Shot *shot, Saucer *saucer, uint8_t *vram)
     saucer_arm_next(saucer, shot->shot_count);
 }
 
-/* GameObj1. CompYToBeam lets this object run once per frame on the matching ISR. */
-static void game_obj1(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram)
+/* CompYToBeam on 202A (invaders.asm): (pix_h & 0x80) must equal the ISR beam flag. */
+static int shot_beam_matches(const Shot *shot, uint8_t beam)
 {
+    return ((shot->pix_h & 0x80) == beam);
+}
+
+/* GameObj1 — handler runs only on the matching half-frame (ScanLine96 beam 0, 224 beam 0x80). */
+static void game_obj1(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram,
+                      uint8_t beam)
+{
+    if (!shot_beam_matches(shot, beam)) {
+        return;
+    }
     if (shot->status == 0x00) {
         return;
     }
@@ -281,28 +291,13 @@ static void player_shot_hit(Shot *shot, Rack *rack, Saucer *saucer, uint8_t *vra
     rack->explode_pix_h = pix_h;
     rack->explode_pix_l = pix_l;
     rack->explode_timer = 0x10;
+    rack->alien_exploding = 1;
 
     const Sprite *boom = sprite_by_id("alien_explode");
     if (boom) {
         vram_blit_shifted(vram, pix_h, pix_l, boom->data, boom->height_px);
     }
     erase_shot(shot, vram);
-}
-
-static void alien_explosion_tick(Shot *shot, Rack *rack, uint8_t *vram)
-{
-    if (rack->explode_timer == 0) {
-        return;
-    }
-    rack->explode_timer--;
-    if (rack->explode_timer != 0) {
-        return;
-    }
-    rack_erase_explosion_sprite(rack, vram);
-    rack_clear_hit_gate(rack);
-    if (shot->status == 0x05) {
-        shot->status = 0x04;
-    }
 }
 
 void shot_init(Shot *shot)
@@ -340,10 +335,11 @@ void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uin
         rack_clear_hit_gate(rack);
         return;
     }
-    game_obj1(shot, player, saucer, rack, vram);
+    /* RunGameObjs from 2020 (mid) then again after 2032→2080 copy (VBLANK). */
+    game_obj1(shot, player, saucer, rack, vram, 0x00);
+    game_obj1(shot, player, saucer, rack, vram, 0x80);
     plr_fire(shot, player, fire);
     player_shot_hit(shot, rack, saucer, vram, score);
     /* PlyrShotAndBump: PlayerShotHit then RackBump before the next cursor march. */
     rack_bump(rack, vram);
-    alien_explosion_tick(shot, rack, vram);
 }

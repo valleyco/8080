@@ -64,7 +64,9 @@ static void anim_tick(void *user)
         player_tick(anim->player, anim->vram, (port1 & 0x40) != 0, (port1 & 0x20) != 0);
         shot_tick(anim->shot, anim->player, anim->saucer, anim->rack, anim->vram, (port1 & 0x10) != 0,
                   anim->score);
-        rack_tick(anim->rack, anim->vram);
+        if (rack_tick(anim->rack, anim->vram) && anim->shot->status == 0x05) {
+            anim->shot->status = 0x04;
+        }
         alien_shots_tick(anim->alien_shots, anim->saucer, anim->rack, anim->player, anim->vram);
         saucer_tick(anim->saucer, anim->rack, anim->vram);
     }
