@@ -1759,6 +1759,49 @@ static void check_lives_game_over(void)
     pass("check_lives_game_over");
 }
 
+static int message_column_lit(const uint8_t *vram, uint16_t screen_hl)
+{
+    int idx = vram_index_screen((uint8_t)(screen_hl >> 8), (uint8_t)(screen_hl & 0xFF));
+    if (idx < 0) {
+        return 0;
+    }
+    for (int row = 0; row < 8; row++) {
+        int at = idx + row * VRAM_STRIDE;
+        if (at >= 0 && at < VRAM_SIZE && vram[at] != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void check_attract_insert_coin(void)
+{
+    uint8_t vram[VRAM_SIZE];
+
+    vram_clear(vram);
+    scene_attract_draw_base(vram);
+    scene_attract_draw_wait_start(vram, 0x00);
+    if (!message_column_lit(vram, 0x2C11)) {
+        fail("check_attract_insert_coin", "expected MessageCoin glyphs at 0x2C11 with no credits");
+        return;
+    }
+    scene_attract_draw_wait_start(vram, 0x01);
+    if (!message_column_lit(vram, 0x2810)) {
+        fail("check_attract_insert_coin", "expected 1-player prompt at 0x2810 with one credit");
+        return;
+    }
+    scene_attract_draw_wait_start(vram, 0x02);
+    if (message_column_lit(vram, 0x2C11)) {
+        fail("check_attract_insert_coin", "MessageCoin at 0x2C11 should clear when credits >= 2");
+        return;
+    }
+    if (!message_column_lit(vram, 0x2810)) {
+        fail("check_attract_insert_coin", "expected 1-or-2 prompt at 0x2810 with two credits");
+        return;
+    }
+    pass("check_attract_insert_coin");
+}
+
 static void check_attract_credit_start(void)
 {
     uint8_t vram[VRAM_SIZE];
@@ -1986,6 +2029,7 @@ int main(int argc, char **argv)
     check_player_death_respawn();
     check_invasion_game_over();
     check_lives_game_over();
+    check_attract_insert_coin();
     check_attract_credit_start();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||

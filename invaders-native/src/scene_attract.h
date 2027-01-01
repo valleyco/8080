@@ -43,7 +43,7 @@ void scene_attract_draw_status(uint8_t *vram);
 void scene_attract_draw_status_credits(uint8_t *vram, uint8_t credits_bcd);
 void scene_attract_draw_credit_count(uint8_t *vram, uint8_t credits_bcd);
 
-/* WaitForStart after ClearPlayField: PUSH at 3013, player prompt at 2810. */
+/* WaitForStart: PUSH at 0x3013; 0 credits → MessageCoin at 0x2C11; else prompt at 0x2810. */
 void scene_attract_draw_wait_start(uint8_t *vram, uint8_t credits_bcd);
 
 /* ClearPlayField center window (ROM 0x2402, H < 0x40). */

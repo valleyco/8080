@@ -65,9 +65,7 @@ static void game_redraw_attract(const Game *game, const GameBoot *boot)
     scene_attract_draw_status_credits(boot->vram, game->credits);
     scene_attract_draw_shields(boot->vram);
     scene_attract_draw_player(boot->vram);
-    if (game->credits > 0) {
-        scene_attract_draw_wait_start(boot->vram, game->credits);
-    }
+    scene_attract_draw_wait_start(boot->vram, game->credits);
 }
 
 void game_add_credit(Game *game, const GameBoot *boot)

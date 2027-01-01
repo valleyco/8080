@@ -22,7 +22,13 @@ static const uint8_t MSG_GAME_OVER[10] = {
     0x06, 0x00, 0x0C, 0x04, 0x26, 0x0E, 0x15, 0x04, 0x11, 0x26,
 };
 
+/* WaitForStart: MVI C,0x04 at HL 0x3013 (MessagePush / "PUSH" first 4 glyphs). */
 static const uint8_t MSG_PUSH[4] = {0x0F, 0x14, 0x12, 0x07};
+
+/* Demo / splash when numCoins=0: LXI H,0x2C11 MVI C,0x0C MessageCoin. */
+static const uint8_t MSG_INSERT_COIN[12] = {
+    0x08, 0x0D, 0x12, 0x04, 0x11, 0x13, 0x26, 0x26, 0x02, 0x0E, 0x08, 0x0D,
+};
 
 /* WaitForStart LXI H,0x2810 MVI C,0x14. */
 static const uint8_t MSG_1PLAYER_ONLY[20] = {
@@ -94,12 +100,18 @@ void scene_attract_draw_bottom_line(uint8_t *vram)
 
 void scene_clear_playfield(uint8_t *vram)
 {
-    /* ClearPlayField: fill 0x2402 .. H=0x3F with L in each 0x02..0x1B band. */
+    /* ClearPlayField: HL walk 0x2402 .. H=0x3F, L in 0x02..0x1B. DrawChar uses 8 rows per HL. */
     for (uint8_t h = 0x24; h < 0x40; h++) {
         for (uint8_t l = 0x02; l < 0x1C; l++) {
             int idx = vram_index_screen(h, l);
-            if (idx >= 0) {
-                vram[idx] = 0;
+            if (idx < 0) {
+                continue;
+            }
+            for (int row = 0; row < 8; row++) {
+                int at = idx + row * VRAM_STRIDE;
+                if (at >= 0 && at < VRAM_SIZE) {
+                    vram[at] = 0;
+                }
             }
         }
     }
@@ -137,11 +149,15 @@ void scene_attract_draw_wait_start(uint8_t *vram, uint8_t credits_bcd)
 {
     scene_clear_playfield(vram);
     print_message(vram, 0x3013, MSG_PUSH, 4);
-    if (credits_bcd <= 0x01) {
+    if (credits_bcd == 0) {
+        print_message(vram, 0x2C11, MSG_INSERT_COIN, 12);
+    } else if (credits_bcd == 0x01) {
         print_message(vram, 0x2810, MSG_1PLAYER_ONLY, 20);
     } else {
         print_message(vram, 0x2810, MSG_1_OR_2_PLAYERS, 20);
     }
+    scene_attract_draw_shields(vram);
+    scene_attract_draw_player(vram);
 }
 
 void scene_attract_draw_player(uint8_t *vram)

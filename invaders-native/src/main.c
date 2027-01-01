@@ -103,6 +103,7 @@ int main(int argc, char **argv)
 
     game_init(&game);
     scene_attract_draw_base(vram);
+    scene_attract_draw_wait_start(vram, game.credits);
     rack_init(&rack);
     saucer_init(&saucer);
     player_init(&player);
