@@ -82,9 +82,8 @@ Run **`make -C invaders-native render-test`** before trusting layout or shot fix
 | Check | What it guards |
 |--------|----------------|
 | `check_shifter_uses_pix_l` | `vram_blit_shifted` uses **`pix_l & 7`**, not `pix_h & 7` |
-| `check_player_portrait_bottom` | `201A`/`201B` match ROM **`1B1A`** (`0x20`/`0x30`); cannon centroid **py ≥ 170** on portrait |
-| `check_shot_yr_increases_toward_rack` | **`+4` on shot `pix_l`** moves the bolt **up on portrait** (ROM `MovePlyShot` / `obj1CoorYr`) |
-| `check_rotation_mapping` | Landscape `(sx,sy)` ↔ portrait index matches `frame_rotate_portrait` |
+| `check_player_landscape_top` | `PLAYER_PIX_L`/`PLAYER_PIX_H` = ROM **`1B1A`** (`0x20`/`0x30`); ship centroid near landscape **(32, 24)** (rotated GTK shows it at the bottom) |
+| `check_player_shot` | `InitPlyShot` **`202A = 201B+8`**, `2029 = 28`; **`MovePlyShot`** adds **`202C` (4)** to `2029`; miss at **`L ≥ 0xD8`** |
 
 **Human rule:** do not change `PLAYFIELD_PLAYER_*`, shot step/init, or `shift_amount` without a matching asm trace (`LHLD`, `CnvtPixNumber`, `MovePlyShot`, `PlayerShotHit`). **Ignore sym comments** that disagree with those instructions.
 

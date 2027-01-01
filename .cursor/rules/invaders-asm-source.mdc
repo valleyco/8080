@@ -17,9 +17,10 @@ alwaysApply: true
 3. **Fix wrong comments** when instructions prove the prose wrong; mirror the correction in `invaders.verified.asm`. Opcodes stay the source of truth.
 4. Update **`invaders-native/documents/game-core.md`** §10–§11 when you implement behavior in C (ROM label, C symbol, tests) — that map lives in docs/C, not in asm.
 
-**Example** (at `MovePlyShot`):
+**Examples** (label-line `;` comments — mirror in both `.asm` files):
 
 ```asm
-MovePlyShot:
-	; EraseShifted, 2029 += 202C (mirror 04), DrawSprCollision; STA 2002 if 2061 was set
+MovePlyShot:	; EraseShifted; 2029 += 202C (04); DrawSprCollision; if 2061 nonzero, STA 2002 for PlayerShotHit
+HandleAlienShot:	; Active shot steps Yr (−4); DrawSprCollision. 2061 and 1E≤Yr<27 clears 2015; Yr<15 or 2061→shot blow-up
+DrawSprCollision:	; CnvtPixNumber; per row AND M sets 2061 on overlap, ORA M writes shifted sprite bytes into VRAM
 ```
