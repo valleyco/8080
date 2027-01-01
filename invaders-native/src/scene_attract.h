@@ -20,6 +20,12 @@
 #define SHIELD_ROWS 22
 #define SHIELD_BYTES_PER_ROW 2
 
+/* DrawNumShips: reserve PlayerSprites down screen HL, step 0x200, clear through H<35. */
+#define SHIPS_HOLD_SCREEN_HL 0x2701
+#define SHIPS_HOLD_SCREEN_H_END 0x35
+#define SHIPS_HOLD_SCREEN_STEP 0x0200
+#define SHIPS_HOLD_ROWS 16
+
 #define RACK_ROWS 5
 #define RACK_COLS 11
 #define RACK_ALIEN_COUNT (RACK_ROWS * RACK_COLS)

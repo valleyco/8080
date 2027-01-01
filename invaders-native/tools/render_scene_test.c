@@ -1242,6 +1242,77 @@ static int player_ship_lit(const uint8_t *vram)
     return 0;
 }
 
+static int ships_hold_slot_matches(const uint8_t *vram, uint16_t screen_hl)
+{
+    int idx = vram_index_screen((uint8_t)(screen_hl >> 8), (uint8_t)(screen_hl & 0xFF));
+    if (idx < 0) {
+        return 0;
+    }
+    for (int row = 0; row < SHIPS_HOLD_ROWS; row++) {
+        int at = idx + row * VRAM_STRIDE;
+        if (at < 0 || at >= VRAM_SIZE || vram[at] != spr_player_ship_data[row]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int ships_hold_slot_empty(const uint8_t *vram, uint16_t screen_hl)
+{
+    int idx = vram_index_screen((uint8_t)(screen_hl >> 8), (uint8_t)(screen_hl & 0xFF));
+    if (idx < 0) {
+        return 0;
+    }
+    for (int row = 0; row < SHIPS_HOLD_ROWS; row++) {
+        int at = idx + row * VRAM_STRIDE;
+        if (at >= 0 && at < VRAM_SIZE && vram[at]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void check_lives_hold_indicators(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Player player;
+
+    vram_clear(vram);
+    player_init(&player);
+    player_draw_lives_hold(vram, &player);
+    if (player_lives_reserve_count(&player) != PLAYER_LIVES_DEFAULT - 1) {
+        fail("check_lives_hold_indicators", "reserve count should be total minus active ship");
+        return;
+    }
+    if (!ships_hold_slot_matches(vram, SHIPS_HOLD_SCREEN_HL) ||
+        !ships_hold_slot_matches(vram, (uint16_t)(SHIPS_HOLD_SCREEN_HL + SHIPS_HOLD_SCREEN_STEP))) {
+        fail("check_lives_hold_indicators", "expected two reserve ships at 0x2701 and 0x2901");
+        return;
+    }
+    if (!ships_hold_slot_empty(vram, (uint16_t)(SHIPS_HOLD_SCREEN_HL + 2 * SHIPS_HOLD_SCREEN_STEP))) {
+        fail("check_lives_hold_indicators", "third hold slot should be cleared");
+        return;
+    }
+
+    vram_clear(vram);
+    scene_attract_draw_status(vram);
+    if (!ships_hold_slot_matches(vram, SHIPS_HOLD_SCREEN_HL) ||
+        !ships_hold_slot_matches(vram, (uint16_t)(SHIPS_HOLD_SCREEN_HL + SHIPS_HOLD_SCREEN_STEP))) {
+        fail("check_lives_hold_indicators", "DrawStatus should paint two reserve icons");
+        return;
+    }
+
+    player.lives = 2;
+    player_draw_lives_hold(vram, &player);
+    if (!ships_hold_slot_matches(vram, SHIPS_HOLD_SCREEN_HL) ||
+        !ships_hold_slot_empty(vram, (uint16_t)(SHIPS_HOLD_SCREEN_HL + SHIPS_HOLD_SCREEN_STEP))) {
+        fail("check_lives_hold_indicators", "one reserve ship after lives=2");
+        return;
+    }
+
+    pass("check_lives_hold_indicators");
+}
+
 static void check_alien_shot_kills_player(void)
 {
     uint8_t vram[VRAM_SIZE];
@@ -1345,6 +1416,12 @@ static void check_player_death_respawn(void)
     }
     if (!player_ship_lit(vram)) {
         fail("check_player_death_respawn", "respawn should redraw PlayerSprite");
+        return;
+    }
+    if (player_lives_reserve_count(&player) != 1 ||
+        !ships_hold_slot_matches(vram, SHIPS_HOLD_SCREEN_HL) ||
+        !ships_hold_slot_empty(vram, (uint16_t)(SHIPS_HOLD_SCREEN_HL + SHIPS_HOLD_SCREEN_STEP))) {
+        fail("check_player_death_respawn", "RemoveShip should leave one reserve icon");
         return;
     }
 
@@ -1514,6 +1591,7 @@ int main(int argc, char **argv)
     check_player_shot_hits_saucer();
     check_alien_shot();
     check_alien_shot_kills_player();
+    check_lives_hold_indicators();
     check_player_death_respawn();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||

@@ -31,5 +31,14 @@ int player_shot_l_in_kill_band(uint8_t shot_pix_l);
 
 void player_hit_by_alien_shot(Player *player, uint8_t *vram);
 
+/* 21FF reserve count for DrawNumShips (active ship is not shown in the hold). */
+int player_lives_reserve_count(const Player *player);
+
+/* DrawNumShips reserve column; count is stash (lives minus active ship). */
+void player_draw_lives_hold_count(uint8_t *vram, int reserve_count);
+
+/* Redraw side ship icons from RemoveShip / DrawNumShips. */
+void player_draw_lives_hold(uint8_t *vram, const Player *player);
+
 /* One ScanLine224 player-object visit. right/left are port 1 bits 6 and 5. */
 void player_tick(Player *player, uint8_t *vram, int right, int left);

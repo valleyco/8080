@@ -253,7 +253,9 @@ Rough decision tree (see asm for exact thresholds):
 | `PlayerShotHit` / `L_1579` | `player_shot_hit` saucer band (`pix_l` ≥ `CE`), `saucer->hit`, status `04` | `check_player_shot_hits_saucer` |
 | `HandleAlienShot` (player band) | `alien_shot.c` → `player_hit_by_alien_shot`, `DrawPlayerDie`, `RemoveShip` | `check_alien_shot_kills_player`, `check_player_death_respawn` |
 
-Still open: saucer hit **`SaucerScrTab`** scoring and UFO explode animation, alien-shot bunker erosion, `RememberShields` / `0x2142` buffers, on-screen ship indicators (`DrawNumShips`), game-over attract (`L_16C9`).
+**Lives hold (`DrawNumShips`)**: P1 stash **`21FF`** starts at 3; **`RemoveShip`** decrements then calls **`DrawNumShips`** with the new count. Icons are 16-row **`PlayerSprite`** blits at screen **`0x2701`**, **`+0x200`** per slot, remainder cleared until **`H ≥ 0x35`**. Native **`player.lives`** is total ships; **`player_lives_reserve_count`** = `lives - 1` while playing (two icons at start). **`player_draw_lives_hold`** runs from **`scene_attract_draw_status`**, **`main`** after init, and after death/respawn.
+
+Still open: saucer hit **`SaucerScrTab`** scoring and UFO explode animation, alien-shot bunker erosion, `RememberShields` / `0x2142` buffers, game-over attract (`L_16C9`).
 
 ---
 

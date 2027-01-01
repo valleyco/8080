@@ -2239,6 +2239,7 @@ SoundBits3Off:
 	OUT	0x03
 	RET
 
+	; Reserve ships at screen HL 0x2701 (+0x200 each); A = stash count for DrawSimpSprite loop.
 DrawNumShips:
 	LXI	H,0x2701
 	JZ	L_19FA

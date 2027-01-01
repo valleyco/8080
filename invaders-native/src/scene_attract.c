@@ -4,6 +4,7 @@
 
 #include "alien_sprite.h"
 #include "font_rom.h"
+#include "player.h"
 #include "render.h"
 #include "sprites.h"
 
@@ -84,6 +85,8 @@ void scene_attract_draw_status(uint8_t *vram)
     print_message(vram, 0x3501, MSG_CREDIT, 7);
     uint16_t credit_hl = 0x3C01;
     draw_hex_byte(vram, &credit_hl, 0x00); /* 20EB is outside the 0xC0 RAM mirror */
+    /* DrawNumShips after P1 stash 21FF=03 → two reserve icons at 0x2701. */
+    player_draw_lives_hold_count(vram, PLAYER_LIVES_DEFAULT - 1);
 }
 
 void scene_attract_draw_player(uint8_t *vram)

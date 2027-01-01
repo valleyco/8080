@@ -78,6 +78,7 @@ int main(int argc, char **argv)
     rack_init(&rack);
     saucer_init(&saucer);
     player_init(&player);
+    player_draw_lives_hold(vram, &player);
     shot_init(&shot);
     alien_shots_init(&alien_shots);
     vram_write_rgb(vram, landscape);

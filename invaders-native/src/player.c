@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "render.h"
+#include "scene_attract.h"
 #include "sprites.h"
 
 /* DrawSimpSprite after ReadDesc(2018) and ConvToScr. One byte per row. */
@@ -70,6 +71,51 @@ static void respawn_player(Player *player, uint8_t *vram)
     player->shots_ok = 0;
     player->fire_delay = 0x30;
     draw_player(player, vram);
+    player_draw_lives_hold(vram, player);
+}
+
+static void clear_lives_hold_slot(uint8_t *vram, uint16_t screen_hl)
+{
+    int idx = vram_index_screen((uint8_t)(screen_hl >> 8), (uint8_t)(screen_hl & 0xFF));
+    if (idx < 0) {
+        return;
+    }
+    for (int row = 0; row < SHIPS_HOLD_ROWS; row++) {
+        int at = idx + row * VRAM_STRIDE;
+        if (at >= 0 && at < VRAM_SIZE) {
+            vram[at] = 0;
+        }
+    }
+}
+
+int player_lives_reserve_count(const Player *player)
+{
+    if (player->lives <= 1) {
+        return 0;
+    }
+    return (int)player->lives - 1;
+}
+
+void player_draw_lives_hold_count(uint8_t *vram, int reserve_count)
+{
+    if (reserve_count < 0) {
+        reserve_count = 0;
+    }
+    uint16_t hl = SHIPS_HOLD_SCREEN_HL;
+    while ((hl >> 8) < SHIPS_HOLD_SCREEN_H_END) {
+        clear_lives_hold_slot(vram, hl);
+        hl = (uint16_t)(hl + SHIPS_HOLD_SCREEN_STEP);
+    }
+    hl = SHIPS_HOLD_SCREEN_HL;
+    for (int i = 0; i < reserve_count; i++) {
+        vram_blit_simple(vram, hl, spr_player_ship_data, SHIPS_HOLD_ROWS, 1, 0);
+        hl = (uint16_t)(hl + SHIPS_HOLD_SCREEN_STEP);
+    }
+}
+
+void player_draw_lives_hold(uint8_t *vram, const Player *player)
+{
+    player_draw_lives_hold_count(vram, player_lives_reserve_count(player));
 }
 
 static void finish_player_death(Player *player, uint8_t *vram)
@@ -81,6 +127,7 @@ static void finish_player_death(Player *player, uint8_t *vram)
     }
     if (player->lives == 0) {
         player->alive = 0x00;
+        player_draw_lives_hold(vram, player);
         return;
     }
     respawn_player(player, vram);

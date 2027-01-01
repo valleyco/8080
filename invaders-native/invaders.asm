@@ -2511,7 +2511,8 @@ SoundBits3Off:
 	STA	0x2094					; {ram.soundPort3} Store new hold value
 	OUT	0x03					; {hard.SOUND1} Change sounds
 	RET							; Done
-	; Show ships remaining in hold for the player
+	; Reserve ships in the side hold (active ship is on the playfield).
+	; A is stash count after RemoveShip decrements 21FF; each icon is PlayerSprite at HL, +0x200 down, clear slots through H<0x35.
 DrawNumShips:
 	LXI	H,0x2701				; Screen coordinates
 	JZ	L_19FA					; {} None in reserve ... skip display
