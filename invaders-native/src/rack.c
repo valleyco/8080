@@ -5,6 +5,58 @@
 #include "alien_sprite.h"
 #include "render.h"
 
+/* Cnt16s / WrapRef: count 16 px steps from ref toward target (invaders.asm). */
+static uint8_t rack_cnt16s(uint8_t ref, uint8_t target, uint8_t *ref_out)
+{
+    uint8_t count = 0;
+    if (ref >= target) {
+        count++;
+        ref = (uint8_t)(ref + 0x10);
+        while (ref & 0x80) {
+            count++;
+            ref = (uint8_t)(ref + 0x10);
+        }
+    }
+    for (;;) {
+        if (ref >= target) {
+            break;
+        }
+        ref = (uint8_t)(ref + 0x10);
+        count++;
+    }
+    *ref_out = ref;
+    return count;
+}
+
+int rack_find_row(const Rack *rack, uint8_t target_pix_l)
+{
+    uint8_t ref = rack->ref_l;
+    uint8_t c = rack_cnt16s(ref, target_pix_l, &ref);
+    if (c == 0) {
+        return -1;
+    }
+    return (int)c - 1;
+}
+
+int rack_find_column_1based(const Rack *rack, uint8_t target_pix_h)
+{
+    uint8_t ref = rack->ref_h;
+    return (int)rack_cnt16s(ref, target_pix_h, &ref);
+}
+
+int rack_alien_index_from_grid(int row, int col_1based)
+{
+    if (row < 0 || row > 4 || col_1based < 1 || col_1based > 11) {
+        return -1;
+    }
+    return row * 11 + (col_1based - 1);
+}
+
+void rack_clear_hit_gate(Rack *rack)
+{
+    rack->alien_exploding = 0;
+}
+
 /* GetAlienCoords: L = 2009 + row*16, H = 200A + col*16, row = index/11. */
 static void alien_coords(const Rack *rack, uint8_t index, uint8_t *pix_h, uint8_t *pix_l, uint8_t *row)
 {
@@ -13,6 +65,13 @@ static void alien_coords(const Rack *rack, uint8_t index, uint8_t *pix_h, uint8_
     *row = r;
     *pix_l = (uint8_t)(rack->ref_l + r * 0x10);
     *pix_h = (uint8_t)(rack->ref_h + col * 0x10);
+}
+
+void rack_alien_coords(const Rack *rack, int index, uint8_t *pix_h, uint8_t *pix_l)
+{
+    uint8_t row;
+    alien_coords(rack, (uint8_t)index, pix_h, pix_l, &row);
+    (void)row;
 }
 
 /* EraseSimpleSprite: CnvtPixNumber, then clear two VRAM bytes for 16 rows. */
@@ -185,4 +244,48 @@ void rack_remove_row(Rack *rack, uint8_t *vram, int row)
 int rack_live_count(const Rack *rack)
 {
     return rack->live_count;
+}
+
+void rack_kill_alien(Rack *rack, uint8_t *vram, int index)
+{
+    if (index < 0 || index >= 55) {
+        return;
+    }
+    rack->alive[index] = 0;
+    if (rack->drawn[index]) {
+        erase_alien(vram, rack->drawn_h[index], rack->drawn_l[index]);
+        rack->drawn[index] = 0;
+    } else {
+        uint8_t pix_h, pix_l;
+        rack_alien_coords(rack, index, &pix_h, &pix_l);
+        erase_alien(vram, pix_h, pix_l);
+    }
+    count_aliens(rack);
+}
+
+void rack_note_scene_drawn(Rack *rack)
+{
+    for (int i = 0; i < 55; i++) {
+        if (rack->alive[i]) {
+            rack->drawn[i] = 1;
+            rack_alien_coords(rack, i, &rack->drawn_h[i], &rack->drawn_l[i]);
+        }
+    }
+}
+
+void rack_erase_explosion_sprite(Rack *rack, uint8_t *vram)
+{
+    int idx = vram_index_pixel(rack->explode_pix_h, rack->explode_pix_l);
+    if (idx < 0) {
+        return;
+    }
+    for (int row = 0; row < 0x10; row++) {
+        int dest = idx + row * VRAM_STRIDE;
+        if (dest >= 0 && dest < VRAM_SIZE) {
+            vram[dest] = 0;
+        }
+        if (dest + 1 >= 0 && dest + 1 < VRAM_SIZE) {
+            vram[dest + 1] = 0;
+        }
+    }
 }

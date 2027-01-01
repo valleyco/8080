@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "player.h"
+#include "rack.h"
 #include "saucer.h"
 #include "screen.h"
 
@@ -18,9 +19,11 @@ typedef struct {
     uint8_t fire_bounce;/* 202D */
     uint8_t shot_count; /* 208F low byte */
     uint8_t exploding;  /* sprite 1C91 after status 3 draws ShotExploding */
+    uint8_t hit_pending;/* 2002 after DrawSprCollision in MovePlyShot */
 } Shot;
 
 void shot_init(Shot *shot);
 
 /* One 60 Hz visit: GameObj1, PlrFireOrDemo, then PlayerShotHit miss at L>=D8. */
-void shot_tick(Shot *shot, const Player *player, Saucer *saucer, uint8_t *vram, int fire);
+void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram,
+              int fire);

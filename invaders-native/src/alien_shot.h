@@ -39,5 +39,8 @@ typedef struct {
 void alien_shots_init(AlienShots *shots);
 
 /* One video frame: ScanLine96 and ScanLine224 object visits, then TimeToSaucer. */
-void alien_shots_tick(AlienShots *shots, Saucer *saucer, const Rack *rack,
-                      const Player *player, uint8_t *vram);
+void alien_shots_tick(AlienShots *shots, Saucer *saucer, const Rack *rack, Player *player,
+                      uint8_t *vram);
+
+/* DrawSprCollision + HandleAlienShot outcome for an already-positioned active shot. */
+void alien_shot_collide_at(AlienShotObj *shot, Player *player, uint8_t *vram);

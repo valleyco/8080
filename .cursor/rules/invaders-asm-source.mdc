@@ -1,5 +1,5 @@
 ---
-description: invaders.asm opcodes and data are correct; comments may be wrong
+description: invaders.asm opcodes and data are correct; annotate ROM understanding when porting
 alwaysApply: true
 ---
 
@@ -9,3 +9,17 @@ alwaysApply: true
 - **Comments in that listing may be wrong**, including `{ram.*}` names and axis prose.
 - Read the instructions and data in `invaders.asm`. Use `invaders/rom/invaders.rom` only to confirm the listing still matches the ROM.
 - `invaders-native/invaders.verified.asm` has the same source and only comments that were checked.
+
+## When you read asm to port or fix native code
+
+1. **Improve behavioral comments** in **both** `invaders.verified.asm` and `invaders.asm` at the matching label — same style as the original listing (what RAM holds, thresholds, branch outcomes). **Comments only** — never change opcodes, `DB` bytes, or data.
+2. **Do not point from asm to C.** No `src/…`, harness names, or “native port” footnotes in `.asm` files. **C may cite asm labels** (`PlayerShotHit`, `L_1530`, …) in comments when implementing.
+3. **Fix wrong comments** when instructions prove the prose wrong; mirror the correction in `invaders.verified.asm`. Opcodes stay the source of truth.
+4. Update **`invaders-native/documents/game-core.md`** §10–§11 when you implement behavior in C (ROM label, C symbol, tests) — that map lives in docs/C, not in asm.
+
+**Example** (at `MovePlyShot`):
+
+```asm
+MovePlyShot:
+	; EraseShifted, 2029 += 202C (mirror 04), DrawSprCollision; STA 2002 if 2061 was set
+```

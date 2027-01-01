@@ -242,7 +242,16 @@ Rough decision tree (see asm for exact thresholds):
 3. **`FindRow` / `FindColumn`** → alien index; if alive → kill, score, explosion timer **`0x2003`**; else alien missile or shield (`L_1530` miss explosion status **`0x03`**).
 4. Saucer hit band (`L_1579` region).
 
-Shield erosion and player/alien shot vs player: other routines (`HandleAlienShot`, player hit `L_0A59`) — trace before implementing.
+**Native combat (C cites asm labels; asm comments describe ROM only):**
+
+| ROM | Native | Harness |
+|-----|--------|---------|
+| `MovePlyShot` + `DrawSprCollision` | `shot.c` `draw_shot_collision` — overlap → `2002`; bunker VRAM notches via `scene_shield_vram_contains` | `check_player_shot_hits_shield` |
+| `PlayerShotHit` / `L_1530` | `player_shot_hit` / `shot_hit_other` (status `03`) | same |
+| `PlayerShotHit` alien kill | `rack_kill_alien`, status `05` | `check_player_shot_hits_alien` |
+| `HandleAlienShot` (player band) | `alien_shot.c` → `player_hit_by_alien_shot` (`2015=0`) | `check_alien_shot_kills_player` |
+
+Still open: saucer band, alien-shot bunker erosion (ROM `DrawSprCollision` OR only), `RememberShields` / `0x2142` buffers, full player death / lives (`L_0A59`, `DrawPlayerDie`).
 
 ---
 
@@ -258,11 +267,11 @@ Shield erosion and player/alien shot vs player: other routines (`HandleAlienShot
 | Fleet sound delay table | **Wrong place** | Removed from cursor; **not** implemented as `TimeFleetSound` stub yet |
 | `RackBump` | **Missing** | Edge probe / `refAlienDX`/`DY` not in C |
 | `RunGameObjs` timers | **Missing** | Player moves every tick while held (ROM object timers) |
-| `PlayerShotHit` | **Missing** | Simple AABB only; no `plyrShotStatus`, saucer band, `FindRow`/`FindColumn` |
-| Shields in play | **Partial** | Erosion ok; default **portrait-tuned** HL unless `INVADERS_NATIVE_SHIELD_ROM` |
+| `PlayerShotHit` | **Partial** | Aliens, top miss (`D8`), shield/`L_1530`; saucer band (`CE`) not done |
+| Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
 | Invasion `CPI 0x28` | **Missing** | `CursorNextAlien` game-over path |
 | Game states / attract / score | **Missing** | |
-| Alien shots / UFO | **Missing** | |
+| Alien shots / UFO | **Partial** | Alien shots fire/move; player kill in band; no bunker erosion |
 | `game_tick` order | **Partial** | Should mirror `L_081F` bundle vs ISR draw order |
 
 **Rule:** no new play-slice behavior without an asm label in code + a line in this checklist.
@@ -272,6 +281,6 @@ Shield erosion and player/alien shot vs player: other routines (`HandleAlienShot
 ## 12. Suggested reading order for implementers
 
 1. This file §2 (coords) + [`screen-rendering.md`](screen-rendering.md).
-2. `invaders.asm`: `CursorNextAlien`, `MoveRefAlien`, `GetAlienCoords`, `RackBump`, `L_081F`.
-3. `GameObj0`, `GameObj1`, `PlayerShotHit`.
+2. `invaders.asm` / `invaders.verified.asm`: read labels and comments for ROM behavior; opcodes are authoritative, comments may be wrong until corrected.
+3. `CursorNextAlien`, `MoveRefAlien`, `GetAlienCoords`, `RackBump`, `L_081F`, `GameObj1`, `PlayerShotHit`.
 4. [`DESC.md`](../DESC.md) for product-wide behavior and tables.

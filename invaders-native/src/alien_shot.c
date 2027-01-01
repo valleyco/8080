@@ -199,10 +199,35 @@ static void blow_up(AlienShotObj *shot, uint8_t *vram)
     draw_collision(shot, vram);
 }
 
-/* HandleAlienShot. Player death on a hit stays off for this slice. */
+static void alien_shot_end_on_hit(AlienShotObj *shot, Player *player, uint8_t *vram, int vram_hit)
+{
+    if (shot->pix_l < 0x15) {
+        shot->status |= 0x01;
+        return;
+    }
+    if (!vram_hit) {
+        return;
+    }
+    if (shot->pix_l < 0x1E) {
+        shot->status |= 0x01;
+        return;
+    }
+    if (player_shot_l_in_kill_band(shot->pix_l)) {
+        player_hit_by_alien_shot(player, vram);
+    }
+    shot->status |= 0x01;
+}
+
+void alien_shot_collide_at(AlienShotObj *shot, Player *player, uint8_t *vram)
+{
+    int hit = draw_collision(shot, vram);
+    alien_shot_end_on_hit(shot, player, vram, hit);
+}
+
+/* HandleAlienShot after DrawSprCollision (2061) and pix L band tests. */
 static void handle_alien_shot(AlienShotObj *shot, AlienShots *shots, const Rack *rack,
-                              const Player *player, uint8_t other_a, uint8_t other_b,
-                              uint8_t beam, uint8_t *vram)
+                              Player *player, uint8_t other_a, uint8_t other_b, uint8_t beam,
+                              uint8_t *vram)
 {
     if (shot->status & 0x80) {
         if ((shot->pix_h & 0x80) != beam) {
@@ -220,9 +245,7 @@ static void handle_alien_shot(AlienShotObj *shot, AlienShots *shots, const Rack 
         }
         shot->pix_l = (uint8_t)(shot->pix_l + shots->delta_l);
         int hit = draw_collision(shot, vram);
-        if (shot->pix_l < 0x15 || (hit && shot->pix_l >= 0x15)) {
-            shot->status |= 0x01;
-        }
+        alien_shot_end_on_hit(shot, player, vram, hit);
         return;
     }
 
@@ -261,8 +284,8 @@ static void handle_alien_shot(AlienShotObj *shot, AlienShots *shots, const Rack 
     shot->steps++;
 }
 
-static void game_obj2(AlienShots *shots, const Rack *rack, const Player *player,
-                      uint8_t beam, uint8_t *vram)
+static void game_obj2(AlienShots *shots, const Rack *rack, Player *player, uint8_t beam,
+                      uint8_t *vram)
 {
     shots->obj2_timer = 0x02;
     if (shots->roll.skip_or_ptr == 0) {
@@ -278,7 +301,7 @@ static void game_obj2(AlienShots *shots, const Rack *rack, const Player *player,
     reset_roll(&shots->roll);
 }
 
-static void game_obj3(AlienShots *shots, const Rack *rack, const Player *player,
+static void game_obj3(AlienShots *shots, const Rack *rack, Player *player,
                       uint8_t beam, uint8_t *vram)
 {
     if (shots->one_alien || shots->shot_sync != 0x01) {
@@ -302,7 +325,7 @@ static void game_obj3(AlienShots *shots, const Rack *rack, const Player *player,
     }
 }
 
-static void game_obj4_squiggly(AlienShots *shots, const Rack *rack, const Player *player,
+static void game_obj4_squiggly(AlienShots *shots, const Rack *rack, Player *player,
                                uint8_t beam, uint8_t *vram)
 {
     shots->squiggly.spr_end = 0xDB;
@@ -320,8 +343,8 @@ static void game_obj4_squiggly(AlienShots *shots, const Rack *rack, const Player
     reset_squiggly(&shots->squiggly, shots->squiggly_ptr);
 }
 
-static void visit_objects(AlienShots *shots, Saucer *saucer, const Rack *rack,
-                          const Player *player, uint8_t beam, uint8_t *vram)
+static void visit_objects(AlienShots *shots, Saucer *saucer, const Rack *rack, Player *player,
+                          uint8_t beam, uint8_t *vram)
 {
     if (shots->obj2_timer) {
         shots->obj2_timer--;
@@ -352,8 +375,8 @@ void alien_shots_init(AlienShots *shots)
     reset_squiggly(&shots->squiggly, shots->squiggly_ptr);
 }
 
-void alien_shots_tick(AlienShots *shots, Saucer *saucer, const Rack *rack,
-                      const Player *player, uint8_t *vram)
+void alien_shots_tick(AlienShots *shots, Saucer *saucer, const Rack *rack, Player *player,
+                      uint8_t *vram)
 {
     /* ScanLine96: beam 0, objects from 2020. 2080 still holds the previous copy. */
     visit_objects(shots, saucer, rack, player, 0x00, vram);

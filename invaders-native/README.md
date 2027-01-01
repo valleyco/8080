@@ -25,9 +25,9 @@ The saucer waits until the rack drops, then `TimeToSaucer` counts `0x0600` frame
 
 The player object waits until the `2010`/`2011` timer reaches 0, then `GameObj0` moves `201B` by 1 and redraws `PlayerSprite`. Left is Left or Z. Right is Right or C.
 
-The player shot waits for that same timer. X or space sets `2025` to 1. `InitPlyShot` places the bolt at `202A = 201B+8` and `2029 = 28`. `MovePlyShot` adds 4 to `2029` each frame. A miss at `2029 >= D8` starts the blow-up, then the shot slot resets. Hits on aliens, shields, and the saucer are still off.
+The player shot waits for that same timer. X or space sets `2025` to 1. `InitPlyShot` places the bolt at `202A = 201B+8` and `2029 = 28`. `MovePlyShot` adds 4 to `2029` each frame. A miss at `2029 >= D8` starts the blow-up, then the shot slot resets. `PlayerShotHit` kills rack aliens via `FindRow` / `FindColumn` when `MovePlyShot` reports overlap (`2002`). Shield hits take `L_1530` (status `03`): `MovePlyShot` erodes bunker VRAM via the DrawSprCollision write path; the saucer band is still incomplete.
 
-Alien shots wait until `206A` counts down from `30` and `2069` is set. The rolling shot targets the player column. The plunger and squiggly shots read `ColFireTable`. Each active shot adds `207E` (`FC`, −4) to pixel L and draws with `DrawSprCollision`. A shot that reaches `L < 15` or overlaps lit VRAM blows up and the slot resets. Player death on a hit is still off.
+Alien shots wait until `206A` counts down from `30` and `2069` is set. The rolling shot targets the player column. The plunger and squiggly shots read `ColFireTable`. Each active shot adds `207E` (`FC`, −4) to pixel L and draws with `DrawSprCollision`. A shot that reaches `L < 15` or overlaps lit VRAM blows up and the slot resets. VRAM overlap with `1E <= shot L < 27` clears `2015` and erases the player ship; explode animation and lives are still off.
 
 ```bash
 make -C invaders-native render-test

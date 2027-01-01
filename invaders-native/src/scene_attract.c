@@ -123,6 +123,29 @@ void scene_attract_draw_shields(uint8_t *vram)
     }
 }
 
+int scene_shield_vram_contains(int idx)
+{
+    if (idx < 0 || idx >= VRAM_SIZE) {
+        return 0;
+    }
+    for (int bunker = 0; bunker < 4; bunker++) {
+        uint16_t hl = (uint16_t)(SHIELD_SCREEN_HL + (unsigned)bunker * SHIELD_SCREEN_STEP);
+        int base = vram_index_screen((uint8_t)(hl >> 8), (uint8_t)(hl & 0xFF));
+        if (base < 0) {
+            continue;
+        }
+        for (int row = 0; row < SHIELD_ROWS; row++) {
+            int row_idx = base + row * VRAM_STRIDE;
+            for (int b = 0; b < SHIELD_BYTES_PER_ROW; b++) {
+                if (idx == row_idx + b) {
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 void scene_attract_draw_base(uint8_t *vram)
 {
     /* Status, ground line, bunkers, and player. Aliens are painted by DrawAlien. */

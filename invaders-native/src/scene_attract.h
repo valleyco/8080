@@ -30,5 +30,7 @@ void scene_attract_draw_base(uint8_t *vram);
 void scene_attract_draw_player(uint8_t *vram);
 void scene_attract_draw_rack(uint8_t *vram);
 void scene_attract_draw_shields(uint8_t *vram);
+/* True when idx lies in a CopyShields bunker blit (screen HL, 22×2 bytes). */
+int scene_shield_vram_contains(int idx);
 void scene_attract_draw_status(uint8_t *vram);
 void scene_one_alien_center(uint8_t *vram);

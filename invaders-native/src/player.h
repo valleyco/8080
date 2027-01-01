@@ -17,7 +17,14 @@ typedef struct {
     uint8_t fire_delay; /* 206A, mirror 1B6A = 30 */
 } Player;
 
+#define PLAYER_ALIVE_OK 0xFF /* 2015 while the ship can move */
+
 void player_init(Player *player);
+
+/* HandleAlienShot: VRAM hit with 1E <= shot L < 27 clears 2015 (SUB A / STA 2015). */
+int player_shot_l_in_kill_band(uint8_t shot_pix_l);
+
+void player_hit_by_alien_shot(Player *player, uint8_t *vram);
 
 /* One ScanLine224 player-object visit. right/left are port 1 bits 6 and 5. */
 void player_tick(Player *player, uint8_t *vram, int right, int left);

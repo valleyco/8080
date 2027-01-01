@@ -28,6 +28,10 @@ typedef struct {
     uint8_t player_ok; /* 2068 */
     uint8_t invaded;
     uint8_t live_count; /* 2082 */
+    uint8_t alien_exploding;   /* 2002: MovePlyShot collision gate for PlayerShotHit */
+    uint8_t explode_timer;     /* 2003 */
+    uint8_t explode_pix_h;     /* 2064 */
+    uint8_t explode_pix_l;
 } Rack;
 
 void rack_init(Rack *rack);
@@ -39,3 +43,19 @@ void rack_tick(Rack *rack, uint8_t *vram);
 void rack_remove_row(Rack *rack, uint8_t *vram, int row);
 
 int rack_live_count(const Rack *rack);
+
+/* FindRow / FindColumn / GetAlienStatPtr (col is 1-based). */
+int rack_find_row(const Rack *rack, uint8_t target_pix_l);
+int rack_find_column_1based(const Rack *rack, uint8_t target_pix_h);
+int rack_alien_index_from_grid(int row, int col_1based);
+
+void rack_alien_coords(const Rack *rack, int index, uint8_t *pix_h, uint8_t *pix_l);
+
+void rack_kill_alien(Rack *rack, uint8_t *vram, int index);
+
+void rack_clear_hit_gate(Rack *rack);
+
+void rack_erase_explosion_sprite(Rack *rack, uint8_t *vram);
+
+/* After scene_attract_draw_rack: mark every live slot drawn at GetAlienCoords HL. */
+void rack_note_scene_drawn(Rack *rack);
