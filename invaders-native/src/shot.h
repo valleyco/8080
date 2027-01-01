@@ -27,3 +27,6 @@ void shot_init(Shot *shot);
 /* One 60 Hz visit: GameObj1, PlrFireOrDemo, then PlayerShotHit miss at L>=D8. */
 void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram,
               int fire);
+
+/* Clear in-flight player shot when 2015 is not FF (DESC death clears shots). */
+void shot_cancel_for_player_hit(Shot *shot, uint8_t *vram);

@@ -328,8 +328,26 @@ void shot_init(Shot *shot)
     shot->hit_pending = 0;
 }
 
+void shot_cancel_for_player_hit(Shot *shot, uint8_t *vram)
+{
+    if (shot->status == 0x00) {
+        return;
+    }
+    if (shot->status == 0x02 || shot->status == 0x03 || shot->status == 0x05) {
+        erase_shot(shot, vram);
+    }
+    uint8_t count = shot->shot_count;
+    shot_init(shot);
+    shot->shot_count = count;
+}
+
 void shot_tick(Shot *shot, const Player *player, Saucer *saucer, Rack *rack, uint8_t *vram, int fire)
 {
+    if (player->alive != PLAYER_ALIVE_OK) {
+        shot_cancel_for_player_hit(shot, vram);
+        rack_clear_hit_gate(rack);
+        return;
+    }
     game_obj1(shot, player, saucer, rack, vram);
     plr_fire(shot, player, fire);
     player_shot_hit(shot, rack, saucer, vram);

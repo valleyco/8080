@@ -15,9 +15,14 @@ typedef struct {
     uint8_t rows;     /* 201C */
     uint8_t shots_ok; /* 2069, set after 206A counts down from 30 */
     uint8_t fire_delay; /* 206A, mirror 1B6A = 30 */
+    uint8_t lives;    /* 21FF stash for player 1 in play slice */
+    uint8_t die_timer; /* frames of DrawPlayerDie before RemoveShip / respawn */
+    uint8_t die_toggle; /* 2015 bit0 while dying: PlrBlowupSprites frame */
 } Player;
 
 #define PLAYER_ALIVE_OK 0xFF /* 2015 while the ship can move */
+#define PLAYER_LIVES_DEFAULT 3
+#define PLAYER_DEATH_TICKS 0x30 /* L_0A3C isrDelay half-second hold uses 0x30 */
 
 void player_init(Player *player);
 

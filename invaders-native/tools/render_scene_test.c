@@ -1212,8 +1212,77 @@ static void check_alien_shot_kills_player(void)
         fail("check_alien_shot_kills_player", "player ship should be erased from VRAM");
         return;
     }
+    if (player.die_timer != PLAYER_DEATH_TICKS) {
+        fail("check_alien_shot_kills_player", "hit should start DrawPlayerDie timer");
+        return;
+    }
 
     pass("check_alien_shot_kills_player");
+}
+
+static void check_player_death_respawn(void)
+{
+    uint8_t vram[VRAM_SIZE];
+    Player player;
+    Shot shot;
+    Saucer saucer;
+    Rack rack;
+    AlienShots shots;
+    AlienShotObj *bolt;
+
+    vram_clear(vram);
+    player_init(&player);
+    if (player.lives != PLAYER_LIVES_DEFAULT) {
+        fail("check_player_death_respawn", "mirror stash should start at 3 ships");
+        return;
+    }
+    ready_player(&player, vram);
+    scene_attract_draw_player(vram);
+    saucer_init(&saucer);
+    rack_init(&rack);
+    shot_init(&shot);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    shot_tick(&shot, &player, &saucer, &rack, vram, 1);
+    if (shot.status != 0x02) {
+        fail("check_player_death_respawn", "expected in-flight shot before player hit");
+        return;
+    }
+
+    alien_shots_init(&shots);
+    bolt = &shots.plunger;
+    bolt->status = 0x80;
+    bolt->pix_l = PLAYER_PIX_L;
+    bolt->pix_h = 0x38;
+    alien_shot_collide_at(bolt, &player, vram);
+    if (player.die_timer == 0) {
+        fail("check_player_death_respawn", "alien hit should start death sequence");
+        return;
+    }
+
+    for (int i = 0; i < PLAYER_DEATH_TICKS; i++) {
+        shot_tick(&shot, &player, &saucer, &rack, vram, 0);
+        player_tick(&player, vram, 0, 0);
+    }
+    if (shot.status != 0x00) {
+        fail("check_player_death_respawn", "player shot should cancel when 2015 is not FF");
+        return;
+    }
+    if (player.alive != PLAYER_ALIVE_OK) {
+        fail("check_player_death_respawn", "RemoveShip should respawn while lives remain");
+        return;
+    }
+    if (player.lives != PLAYER_LIVES_DEFAULT - 1) {
+        char buf[64];
+        snprintf(buf, sizeof buf, "lives=%u want %u", player.lives, PLAYER_LIVES_DEFAULT - 1);
+        fail("check_player_death_respawn", buf);
+        return;
+    }
+    if (!player_ship_lit(vram)) {
+        fail("check_player_death_respawn", "respawn should redraw PlayerSprite");
+        return;
+    }
+
+    pass("check_player_death_respawn");
 }
 
 static void check_demo_all(void)
@@ -1378,6 +1447,7 @@ int main(int argc, char **argv)
     check_player_shot_hits_shield();
     check_alien_shot();
     check_alien_shot_kills_player();
+    check_player_death_respawn();
 
     if (dump_landscape(out_dir, "scene_one_alien", scene_one_alien_center, land) != 0 ||
         dump_landscape(out_dir, "scene_player", scene_attract_draw_player, land) != 0 ||

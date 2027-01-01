@@ -249,9 +249,9 @@ Rough decision tree (see asm for exact thresholds):
 | `MovePlyShot` + `DrawSprCollision` | `shot.c` `draw_shot_collision` — overlap → `2002`; bunker VRAM notches via `scene_shield_vram_contains` | `check_player_shot_hits_shield` |
 | `PlayerShotHit` / `L_1530` | `player_shot_hit` / `shot_hit_other` (status `03`) | same |
 | `PlayerShotHit` alien kill | `rack_kill_alien`, status `05` | `check_player_shot_hits_alien` |
-| `HandleAlienShot` (player band) | `alien_shot.c` → `player_hit_by_alien_shot` (`2015=0`) | `check_alien_shot_kills_player` |
+| `HandleAlienShot` (player band) | `alien_shot.c` → `player_hit_by_alien_shot`, `DrawPlayerDie`, `RemoveShip` | `check_alien_shot_kills_player`, `check_player_death_respawn` |
 
-Still open: saucer band, alien-shot bunker erosion (ROM `DrawSprCollision` OR only), `RememberShields` / `0x2142` buffers, full player death / lives (`L_0A59`, `DrawPlayerDie`).
+Still open: saucer band, alien-shot bunker erosion, `RememberShields` / `0x2142` buffers, on-screen ship indicators (`DrawNumShips`), game-over attract (`L_16C9`).
 
 ---
 
@@ -271,7 +271,7 @@ Still open: saucer band, alien-shot bunker erosion (ROM `DrawSprCollision` OR on
 | Shields in play | **Partial** | Player-shot erosion on live VRAM (`CopyShields` HL); no `2142` remember buffer |
 | Invasion `CPI 0x28` | **Missing** | `CursorNextAlien` game-over path |
 | Game states / attract / score | **Missing** | |
-| Alien shots / UFO | **Partial** | Alien shots fire/move; player kill in band; no bunker erosion |
+| Alien shots / UFO | **Partial** | Alien shots fire/move; player death + respawn; no bunker erosion |
 | `game_tick` order | **Partial** | Should mirror `L_081F` bundle vs ISR draw order |
 
 **Rule:** no new play-slice behavior without an asm label in code + a line in this checklist.
